@@ -538,3 +538,11 @@ body.modo-admin #syncbar,body.modo-admin #app,body.modo-admin #tabbar,body.modo-
 .ru-lista{min-width:0}
 .ru-pin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
 @media(max-width:899px){.ru-wrap{grid-template-columns:1fr}.ru-mapa{position:relative;height:340px;min-height:300px}}
+/* v4.15 · rutero, seguimiento y ubicaciones */
+.ru-est{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:#FEF5E7;color:#9A5B00}
+.ru-est.pub{background:#E9F7EF;color:#1E8449}
+.ru-ev{display:inline-block;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;white-space:nowrap}
+.ru-atr td{background:#FDEDEC}
+.ru-sep td{background:#FEF5E7;font-size:12px;font-weight:700}
+.ru-asa{cursor:grab;color:#AAB7B8}
+tr.ru-arr{opacity:.4} tr.ru-sobre td{border-top:3px solid #F5A623}

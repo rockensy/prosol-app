@@ -1,5 +1,5 @@
 /* PROSOL Campo · service worker — cachea la app para uso sin internet. */
-const CACHE = "prosol-campo-v115";
+const CACHE = "prosol-campo-v116";
 const ASSETS = [
   "./index.html",
   "./style.css",
@@ -9,6 +9,7 @@ const ASSETS = [
   "./sync.js",
   "./envio_estado.js",
   "./seguimiento.html",
+  "./ruta.html",
   "./seguimiento.js",
   "./postventa.js",
   "./autorizacion.html",
@@ -34,7 +35,9 @@ const ASSETS = [
   "./lib/web_ordenes.js",
   "./lib/web_maestros.js",
   "./lib/web_bodega.js",
+  "./lib/ubic_core.js",
   "./lib/ruteo_core.js",
+  "./lib/web_ubicaciones.js",
   "./lib/web_ruteo.js",
   "./lib/movil_ruta.js",
   "./lib/web_panel_reportes.js",
@@ -63,14 +66,32 @@ self.addEventListener("message", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && !MAPA_CACHES.includes(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+// v4.15 · U6c: el mapa conserva las zonas ya vistas (teselas de OpenStreetMap) y la librería del mapa, para verlas sin señal.
+// Solo lo que ya se vio (no se descargan zonas por adelantado). Máximo ~3000 teselas.
+const MAPA_CACHES = ["prosol-tiles", "prosol-mapa-lib", "prosol-share"];
+const TOPE_TESELAS = 3000;
+async function _mapaCache(req, nombre, tope) {
+  const c = await caches.open(nombre);
+  const hit = await c.match(req);
+  const red = fetch(req).then(async (res) => {
+    if (res && (res.ok || res.type === "opaque")) {
+      await c.put(req, res.clone());
+      if (tope) { const ks = await c.keys(); if (ks.length > tope) for (const k of ks.slice(0, ks.length - tope)) await c.delete(k); }
+    }
+    return res;
+  }).catch(() => hit);
+  return hit || red;
+}
 // Cache-first: la app funciona aunque no haya señal en el sitio del trabajo.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === "GET" && /(^|\.)tile\.openstreetmap\.org$/.test(url.hostname)) { e.respondWith(_mapaCache(e.request, "prosol-tiles", TOPE_TESELAS)); return; }
+  if (e.request.method === "GET" && url.hostname === "unpkg.com" && url.pathname.startsWith("/leaflet@1.9.4/")) { e.respondWith(_mapaCache(e.request, "prosol-mapa-lib", 0)); return; }
   // Orígenes externos (Supabase, CDN, etc.): SIEMPRE a la red, nunca desde caché ni se guardan en caché.
   if (url.origin !== self.location.origin) return;
   // Recepción de archivo compartido desde WhatsApp (share_target POST)
