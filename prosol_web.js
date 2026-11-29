@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.09</strong>
+        <strong>Versión PROSOL v4.10</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -143,7 +143,8 @@ async function doLogin() {
   if(msg) msg.textContent = '';
   const _adm = !!window._prosolAdminMovil;
   if (_adm && !API.hayNube()) { if(msg) msg.textContent = '⚠ Conecta Supabase (⚙) para el acceso administrador.'; return; }
-  const _noAdmin = (ses) => { if (_adm && String(ses.perfil||'').toUpperCase() !== 'ADMIN') { if(msg) msg.textContent = 'Solo el administrador puede usar este acceso.'; try{AUTH.logout();}catch(x){} return true; } return false; };
+  const _bodSes = (ses) => String(ses.perfil||'').toUpperCase() === 'OPERADOR' && String(ses.areas||'').toUpperCase().split(',').map(x=>x.trim()).includes('BODEGA');   // v4.10
+  const _noAdmin = (ses) => { if (_adm && String(ses.perfil||'').toUpperCase() !== 'ADMIN' && !_bodSes(ses)) { if(msg) msg.textContent = 'Solo el administrador puede usar este acceso.'; try{AUTH.logout();}catch(x){} return true; } return false; };
 
   function quitarLogin() {
     const lv = $id('loginWebPC'); if(lv) lv.remove();
@@ -213,7 +214,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.09';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.10';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -223,7 +224,10 @@ function arrancarApp(sesion) {
   // Solo ADMIN ve Liquidación — ni técnicos ni usuarios con otro perfil
   const esAdmin = (sesion.perfil||'').toUpperCase() === 'ADMIN';
 
-  const MENU = [
+  // v4.10 · perfil Bodega (OPERADOR con área BODEGA): entra a su panel; no ve Liquidación, Facturación ni Configuración (usuarios)
+  const esBod = !esAdmin && !!(API.esBodega && API.esBodega());
+  const MENU0 = [
+    ...(esBod ? [['bodega', '🏬 Bodega']] : []),
     ['dashboard',    '📊 Panel control'],
     ['clientes',     '👥 Clientes'],
     ['equipos',      '⚡ Equipos Generac'],
@@ -236,12 +240,15 @@ function arrancarApp(sesion) {
     ['novedades',    '📥 Novedades y reclamos'],   // v3.97 · W3 (lib/web_postventa.js)
     ['buscar',       '🔎 Buscar'],               // v3.97 · W3 (lib/web_buscador.js)
     ['inventario',   '📦 Inventario'],
+    ...(esAdmin ? [['bodega', '🏬 Bodega']] : []),   // v4.10: el ADMIN supervisa bodega y registra su WhatsApp
     ['expedientes',  '🗂 Expedientes'],          // v3.99 · W4-5 (lib/web_expedientes.js)
     ['facturacion',  '💵 Facturación y proformas'],   // v4.00 · W5 + R-1 (lib/web_facturacion.js)
     ['reportes',     '📄 Reportes'],
     ['whatsapp',     '💬 WhatsApp'],
     ['config',       '⚙ Configuración'],
   ];
+  window._prosolBodega = esBod;
+  const MENU = esBod ? MENU0.filter(([id]) => !['liquidacion', 'facturacion', 'config'].includes(id)) : MENU0;
   // Nav — llenar la fila 2 del topbar (estructura ya en HTML)
   const nav = $id('nav');
   nav.innerHTML = '';
@@ -252,10 +259,11 @@ function arrancarApp(sesion) {
     nav.appendChild(btn);
   });
 
-  ir('dashboard');
+  ir(esBod ? 'bodega' : 'dashboard');
 }
 
 function ir(v) {
+  if (window._prosolBodega && ['liquidacion', 'facturacion', 'config'].includes(v)) v = 'bodega';   // v4.10 · perfil Bodega
   _vista = v;
   document.querySelectorAll('#nav button').forEach(b => {
     b.classList.toggle('activo', b.dataset.v === v);
@@ -1957,7 +1965,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.09</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.10</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
@@ -2019,8 +2027,8 @@ VIEWS.config = async ()=>{
       const usrs=API.hayNube() ? await AUTH.listarUsuariosNube() : await API.select('usuarios').catch(()=>[]);
       _usrsCache=usrs;
       $id('cfgUsuarios').innerHTML=usrs.length
-        ? tabla(['Usuario','Nombre','Perfil','Estado','Técnico vinculado',''],
-            usrs.map(u=>[ESC(u.usuario||'—'),ESC(u.nombre||'—'),ESC(u.perfil||'—'),
+        ? tabla(['Usuario','Nombre','Perfil','Áreas','Estado','Técnico vinculado',''],
+            usrs.map(u=>[ESC(u.usuario||'—'),ESC(u.nombre||'—'),ESC(u.perfil||'—'),ESC(u.areas||'—'),
               `<span style="color:${u.estado==='ACTIVO'?'#27AE60':'#E74C3C'};font-weight:700">${ESC(u.estado||'—')}</span>`,
               ESC(u.id_tecnico||'—'),
               `<button class="btn-web mini sec" data-uid="${u.id}">✎ Editar</button>`]))
@@ -2058,6 +2066,8 @@ async function _editarUsuario(id, lista){
       <option ${u&&u.perfil==='TECNICO'?'selected':''}>TECNICO</option>
       <option ${u&&u.perfil==='OPERADOR'?'selected':''}>OPERADOR</option>
     </select>
+    <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 4px">Áreas del proceso <span style="font-weight:400;color:#566573">(BODEGA = perfil del bodeguero)</span></label>
+    <div id="uu_areas" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px">${[['COORDINACION','Coordinación'],['POSTVENTA','Postventa'],['REPUESTOS','Repuestos'],['BODEGA','Bodega'],['TECNICO','Técnico'],['FACTURACION','Facturación']].map(([k,t])=>`<label><input type="checkbox" value="${k}" ${u&&String(u.areas||'').toUpperCase().split(',').includes(k)?'checked':''}> ${t}</label>`).join('')}</div>
     <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 4px">Estado</label>
     <select class="inp-web" id="uu_est">
       <option ${(!u||u.estado==='ACTIVO')?'selected':''}>ACTIVO</option>
@@ -2075,7 +2085,9 @@ async function _editarUsuario(id, lista){
     const nom=$id('uu_nom').value.trim();
     const pwd=$id('uu_pwd').value;
     if(!usr){toast('⚠ El nombre de usuario es obligatorio');return;}
-    const row={usuario:usr,nombre:nom,perfil:$id('uu_per').value,estado:$id('uu_est').value,id_tecnico:$id('uu_tec').value||''};
+    const ars=[...document.querySelectorAll('#uu_areas input:checked')].map(x=>x.value);
+    if(ars.includes('FACTURACION')&&(ars.includes('BODEGA')||ars.includes('REPUESTOS'))){toast('⚠ Control del proceso: Facturación no se combina con Bodega ni Repuestos');return;}
+    const row={usuario:usr,nombre:nom,perfil:$id('uu_per').value,estado:$id('uu_est').value,id_tecnico:$id('uu_tec').value||'',areas:ars.join(',')};
     // v3.53: en la nube se guarda con la función del servidor (valida al administrador, sal aleatoria por usuario)
     if(API.hayNube()){
       if(!u && !pwd){toast('⚠ La contraseña es obligatoria para un usuario nuevo');return;}
