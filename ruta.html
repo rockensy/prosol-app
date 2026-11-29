@@ -14,6 +14,7 @@
   .n{min-width:28px;height:28px;border-radius:50%;background:#E67E22;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
   .ev{display:inline-block;color:#fff;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}
   .pin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+  .pin span.sig{width:32px;height:32px;margin:-3px;font-size:15px;box-shadow:0 0 0 3px #F5A623,0 0 0 6px rgba(245,166,35,.35)}
   footer{text-align:center;font-size:12px;color:#566573;padding:14px}
 </style></head>
 <body>
@@ -24,7 +25,8 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 /* PROSOL v4.15 · ruta.html — enlace de solo lectura del rutero (U1b / comentario U6a): muestra la ruta marcada en el mapa y el
-   avance de cada parada (En camino / Llegó / Terminó). Solo con el token del enlace (función rutero_publico). */
+   avance de cada parada (En camino / Llegó / Terminó). Solo con el token del enlace (función rutero_publico).
+   v4.16 (T1/T2): trayectoria por calles (OSRM, gratis; si no responde, línea recta) y la siguiente parada resaltada. */
 (() => {
   const SB = 'https://nildkoxrgbdqzrunqogz.supabase.co/rest/v1/rpc/rutero_publico';
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pbGRrb3hyZ2JkcXpydW5xb2d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MjgsImV4cCI6MjA5ODIxNDQyOH0.DmPYmWpAeiwIhm72y2soUG__sVxlok4WQvxrjoGq3Gs';
@@ -33,6 +35,16 @@
   const EVT = { EN_CAMINO: ['🚗 En camino', '#2471A3'], LLEGUE: ['📍 Llegó', '#E67E22'], TERMINE: ['✅ Terminó', '#1E8449'] };
   const ok = (p) => p && isFinite(+p.lat) && isFinite(+p.lng) && p.lat !== null && p.lng !== null && !(+p.lat === 0 && +p.lng === 0);
   let mapa = null, capa = null, primera = true;
+  const TZ = {};
+  async function trazar(lin) {
+    const k = lin.map((p) => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';');
+    if (TZ[k] !== undefined) return TZ[k];
+    try { const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + lin.map((p) => p[1].toFixed(6) + ',' + p[0].toFixed(6)).join(';') + '?overview=full&geometries=geojson&steps=false');
+      const j = await r.json(), ro = j && j.code === 'Ok' && j.routes[0];
+      TZ[k] = ro ? { linea: ro.geometry.coordinates.map((c) => [c[1], c[0]]), km: Math.round(ro.distance / 100) / 10, min: Math.round(ro.duration / 60) } : null;
+    } catch (e) { TZ[k] = null; }
+    return TZ[k];
+  }
   async function cargar() {
     if (!/^[0-9a-f-]{36}$/i.test(tok)) { document.getElementById('cab').textContent = 'Enlace no válido.'; return; }
     let d = null;
@@ -54,10 +66,16 @@
     if (capa) capa.remove(); capa = L.layerGroup().addTo(mapa);
     const pts = [], lin = [];
     if (ok(d.partida)) { L.marker([d.partida.lat, d.partida.lng]).addTo(capa).bindPopup('📍 ' + esc(d.partida.nombre || 'Partida')); pts.push([d.partida.lat, d.partida.lng]); lin.push([d.partida.lat, d.partida.lng]); }
+    const sig = ps.find((p) => !(p.eventos || []).some((e) => e.evento === 'TERMINE'));
     ps.filter(ok).forEach((p) => { const u = (p.eventos || []).slice(-1)[0], c = u ? EVT[u.evento][1] : '#E67E22';
-      L.marker([p.lat, p.lng], { icon: L.divIcon({ className: 'pin', html: '<span style="background:' + c + '">' + p.n + '</span>', iconSize: [26, 26] }) }).addTo(capa).bindPopup('<b>' + p.n + '. ' + esc(p.cliente || '') + '</b><br>' + esc(p.hora || ''));
+      L.marker([p.lat, p.lng], { zIndexOffset: p === sig ? 500 : 0, icon: L.divIcon({ className: 'pin', html: '<span class="' + (p === sig ? 'sig' : '') + '" style="background:' + c + '">' + p.n + '</span>', iconSize: [26, 26] }) }).addTo(capa).bindPopup('<b>' + p.n + '. ' + esc(p.cliente || '') + '</b><br>' + esc(p.hora || ''));
       pts.push([p.lat, p.lng]); lin.push([p.lat, p.lng]); });
-    if (lin.length > 1) L.polyline(lin, { color: '#E67E22', weight: 3 }).addTo(capa);
+    if (lin.length > 1) {
+      const c0 = capa, t = await trazar(lin);
+      if (c0 !== capa) return;
+      L.polyline(t ? t.linea : lin, { color: '#E67E22', weight: t ? 4 : 3, dashArray: t ? null : '6 6' }).addTo(capa);
+      if (t) document.getElementById('res').textContent += ' · ≈ ' + t.km + ' km · ≈ ' + t.min + ' min por calles';
+    }
     if (primera) { if (pts.length > 1) mapa.fitBounds(pts, { padding: [30, 30] }); else if (pts.length) mapa.setView(pts[0], 14); else mapa.setView([-2.17, -79.92], 11); primera = false; }
   }
   cargar(); setInterval(cargar, 60000);

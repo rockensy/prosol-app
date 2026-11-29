@@ -546,3 +546,13 @@ body.modo-admin #syncbar,body.modo-admin #app,body.modo-admin #tabbar,body.modo-
 .ru-sep td{background:#FEF5E7;font-size:12px;font-weight:700}
 .ru-asa{cursor:grab;color:#AAB7B8}
 tr.ru-arr{opacity:.4} tr.ru-sobre td{border-top:3px solid #F5A623}
+/* v4.16 · T2 siguiente por atender y terminadas · M1 mi ubicación en vivo */
+.ru-pin span.sig{width:32px;height:32px;margin:-3px;font-size:15px;box-shadow:0 0 0 3px #F5A623,0 0 0 6px rgba(245,166,35,.35);animation:ruSig 1.4s ease-in-out infinite}
+.ru-pin span.term{opacity:.9}
+@keyframes ruSig{50%{box-shadow:0 0 0 3px #F5A623,0 0 0 10px rgba(245,166,35,0)}}
+.ru-calles{color:#1E8449;font-weight:700}
+.mr-yo{width:16px;height:16px;border-radius:50%;background:#1A73E8;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.mr-leg{display:inline-flex;align-items:center;gap:4px;border:1px solid #ccc;border-radius:14px;padding:3px 8px;font-size:12px;background:#fff;cursor:pointer}
+.mr-leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.mr-leg.on{border-color:#1C2733;font-weight:700}
+.mr-leg.off{opacity:.45}
