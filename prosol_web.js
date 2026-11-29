@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.12</strong>
+        <strong>Versión PROSOL v4.13</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -214,7 +214,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.12';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.13';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -1965,7 +1965,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.12</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.13</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
@@ -2031,10 +2031,13 @@ VIEWS.config = async ()=>{
             usrs.map(u=>[ESC(u.usuario||'—'),ESC(u.nombre||'—'),ESC(u.perfil||'—'),ESC(u.areas||'—'),
               `<span style="color:${u.estado==='ACTIVO'?'#27AE60':'#E74C3C'};font-weight:700">${ESC(u.estado||'—')}</span>`,
               ESC(u.id_tecnico||'—'),
-              `<button class="btn-web mini sec" data-uid="${u.id}">✎ Editar</button>`]))
+              `<button class="btn-web mini sec" data-uid="${u.id}">✎ Editar</button>`+(_esAdminWeb()?` <button class="btn-web mini sec" data-uver="${ESC(u.usuario)}" title="Ver clave (queda registrado)">👁 Clave</button>`:'')]))
+          +(_esAdminWeb()?`<div style="margin-top:6px"><button class="btn-web sec" id="cfgHistClaves">📜 Historial de claves</button></div>`:'')
         : '<p style="color:#888;font-size:13px">Sin usuarios. Agrega uno.</p>';
       $id('cfgUsuarios').querySelectorAll('[data-uid]').forEach(b=>
         b.addEventListener('click',()=>_editarUsuario(b.dataset.uid,usrs)));
+      $id('cfgUsuarios').querySelectorAll('[data-uver]').forEach(b=>b.addEventListener('click',()=>_verClaveWeb(b.dataset.uver,usrs)));
+      if($id('cfgHistClaves')) $id('cfgHistClaves').addEventListener('click',()=>_historialClavesWeb());
     }catch(e){$id('cfgUsuarios').innerHTML='<p style="color:#888;font-size:13px">No disponible (tabla usuarios no encontrada).</p>';}
   }
   cargarUsuarios();
@@ -2042,6 +2045,32 @@ VIEWS.config = async ()=>{
   $id('btnNuevoUsr').addEventListener('click',()=>{ if(API.hayNube() && !AUTH.credAdmin()){ toast('🔒 Primero confirma tu contraseña de administrador (en Usuarios del sistema)'); const i=$id('cfgAdmPwd'); if(i) i.focus(); return; } _editarUsuario(null,_usrsCache||[]); });
 };
 let _usrsCache=[];
+// ── v4.13 · K1–K4: ver claves y su historial — solo ADMIN (web; en el celular solo por «Acceso administrador»). Queda registrado.
+function _esAdminWeb(){ try{ const s=API.sesionNube&&API.sesionNube(); return String((s&&s.rol)||(AUTH.sesion()||{}).perfil||'').toUpperCase()==='ADMIN'; }catch(e){ return false; } }
+async function _verClaveWeb(usr,usrs){
+  if(!_esAdminWeb()){ toast('🔒 Solo el administrador ve las claves'); return; }
+  const u=(usrs||[]).find(x=>x.usuario===usr)||{usuario:usr};
+  let r; try{ r=await API.rpc('usuario_clave_ver',{p_usuario:usr,p_origen:window._prosolAdminMovil?'CELULAR':'WEB'}); }catch(e){ toast('❌ '+e.message); return; }
+  const c=r&&r.clave;
+  modal(`<h3>👁 Clave de ${ESC(u.nombre||usr)} <span style="font-weight:400;color:#566573">(${ESC(usr)})</span></h3>
+    ${c?`<div style="display:flex;gap:6px;align-items:center"><input class="inp-web" id="vcClave" readonly value="${ESC(c)}" style="font-family:monospace;font-size:20px;text-align:center">
+      <button class="btn-web sec" id="vcCopiar">📋 Copiar</button></div>
+      <p style="font-size:12px;color:#566573;margin:6px 0 0">Guardada ${ESC(String(r.actualizado||'').slice(0,16).replace('T',' '))}${r.por?' por '+ESC(r.por):''}${r.origen?' · '+ESC(r.origen):''}</p>`
+     :`<p style="color:#922B21">Aún no hay copia de esta clave. Se verá desde el próximo ingreso de este usuario o cuando el administrador le cambie la clave.</p>`}
+    <p style="font-size:11px;color:#888">Esta consulta queda registrada (quién y cuándo).</p>
+    <div style="display:flex;justify-content:flex-end"><button class="btn-web sec" id="vcX">Cerrar</button></div>`);
+  $id('vcX').onclick=cerrarModal;
+  if($id('vcCopiar')) $id('vcCopiar').onclick=()=>{ try{ navigator.clipboard.writeText(c); toast('📋 Copiada'); }catch(e){ $id('vcClave').select(); } };
+}
+async function _historialClavesWeb(){
+  if(!_esAdminWeb()){ toast('🔒 Solo el administrador ve el historial de claves'); return; }
+  let L=[]; try{ L=await API.rpc('usuario_clave_historial',{p_usuario:null,p_limite:500})||[]; }catch(e){ toast('❌ '+e.message); return; }
+  const N={VER:'👁 Vio',CAMBIO:'🔑 Cambió',REGISTRO:'📝 Registró'};
+  modal(`<h3>📜 Historial de claves</h3><div style="max-height:60vh;overflow:auto" id="hcL">${tabla(['Fecha','Usuario','Acción','Por','Desde','Detalle'],
+      L.map(x=>[ESC(String(x.fecha||'').slice(0,19).replace('T',' ')),ESC(x.usuario||''),N[x.accion]||ESC(x.accion||''),ESC(x.por||''),ESC(x.origen||''),ESC(x.detalle||'')]))}</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn-web sec" id="hcX">Cerrar</button></div>`);
+  $id('hcX').onclick=cerrarModal;
+}
 
 async function _editarUsuario(id, lista){
   const u=id?lista.find(x=>x.id===id):null;
