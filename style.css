@@ -532,3 +532,9 @@ body.modo-admin #syncbar,body.modo-admin #app,body.modo-admin #tabbar,body.modo-
 .bod-fila{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}
 .bod-err{color:#C0392B;font-size:13px;min-height:18px;margin-top:6px}
 @media(max-width:699px){.bod-kpis{grid-template-columns:repeat(2,1fr)}.bod-grid{grid-template-columns:1fr 1fr}.bod-sec{padding:12px 10px}}
+/* v4.14 · F2 Ruteo de técnicos */
+.ru-wrap{display:grid;grid-template-columns:minmax(320px,46%) 1fr;gap:10px;align-items:start}
+.ru-mapa{height:calc(100vh - 230px);min-height:420px;border:1px solid var(--linea);border-radius:12px;position:sticky;top:8px;z-index:0}
+.ru-lista{min-width:0}
+.ru-pin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+@media(max-width:899px){.ru-wrap{grid-template-columns:1fr}.ru-mapa{position:relative;height:340px;min-height:300px}}

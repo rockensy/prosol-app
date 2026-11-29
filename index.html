@@ -49,7 +49,7 @@
 <!-- Barra de estado de sincronización (signature, siempre visible) -->
 <header id="syncbar" class="syncbar">
   <div class="syncbar-left">
-    <span class="brand">PROSOL</span><span class="brand-sub">Campo</span><span class="brand-ver" id="brand-ver">v4.13</span>
+    <span class="brand">PROSOL</span><span class="brand-sub">Campo</span><span class="brand-ver" id="brand-ver">v4.14</span>
   </div>
   <div class="syncbar-right">
     <button id="chip-catalogo" class="chip" data-go="oficina">
@@ -125,6 +125,8 @@
       <button class="tile" data-go="hoy">
         <span class="tile-ic">📅</span><span class="tile-tx">Hoy</span>
         <span class="tile-badge" id="badge-hoy">0</span></button>
+      <button class="tile" id="btn-mi-ruta">
+        <span class="tile-ic">🧭</span><span class="tile-tx">Mi ruta de hoy</span></button>
       <button class="tile" data-go="programaciones">
         <span class="tile-ic">🗓️</span><span class="tile-tx">Programadas</span>
         <span class="tile-badge" id="badge-prog">0</span></button>
@@ -687,6 +689,9 @@
 <script src="lib/web_ordenes.js"></script>
 <script src="lib/web_maestros.js"></script>
 <script src="lib/web_bodega.js"></script>
+<script src="lib/ruteo_core.js"></script>
+<script src="lib/web_ruteo.js"></script>
+<script src="lib/movil_ruta.js"></script>
 <script src="lib/web_panel_reportes.js"></script>
 <script src="lib/web_movil_cfg.js"></script>
 <script src="app.js"></script>
