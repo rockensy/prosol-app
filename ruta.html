@@ -15,6 +15,11 @@
   .ev{display:inline-block;color:#fff;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700}
   .pin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
   .pin span.sig{width:32px;height:32px;margin:-3px;font-size:15px;box-shadow:0 0 0 3px #F5A623,0 0 0 6px rgba(245,166,35,.35)}
+  .pasos{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .paso{font-size:11px;border:1px solid #D5D8DC;border-radius:10px;padding:1px 7px;color:#909497;background:#F8F9F9;white-space:nowrap}
+  .paso.ok{color:#1C2733;background:#fff} .paso.act{font-weight:700;color:#fff}
+  .p.aten{background:#FFF9DB} .p.nov{background:#FDEDEC}
+  .pin span{position:relative;border-width:3px} .pin span.aprox{border-style:dashed}
   footer{text-align:center;font-size:12px;color:#566573;padding:14px}
 </style></head>
 <body>
@@ -26,7 +31,9 @@
 <script>
 /* PROSOL v4.15 · ruta.html — enlace de solo lectura del rutero (U1b / comentario U6a): muestra la ruta marcada en el mapa y el
    avance de cada parada (En camino / Llegó / Terminó). Solo con el token del enlace (función rutero_publico).
-   v4.16 (T1/T2): trayectoria por calles (OSRM, gratis; si no responde, línea recta) y la siguiente parada resaltada. */
+   v4.16 (T1/T2): trayectoria por calles (OSRM, gratis; si no responde, línea recta) y la siguiente parada resaltada.
+   v4.17 (S2–S4, S7, D3): los 5 pasos del celular con hora, colores de estado (azul pendiente, amarillo en atención,
+   verde finalizada, rojo no realizada / novedad), visita en atención sombreada, realizadas incluidas, ubicación «≈ aprox.». */
 (() => {
   const SB = 'https://nildkoxrgbdqzrunqogz.supabase.co/rest/v1/rpc/rutero_publico';
   const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pbGRrb3hyZ2JkcXpydW5xb2d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MjgsImV4cCI6MjA5ODIxNDQyOH0.DmPYmWpAeiwIhm72y2soUG__sVxlok4WQvxrjoGq3Gs';
@@ -35,6 +42,22 @@
   const EVT = { EN_CAMINO: ['🚗 En camino', '#2471A3'], LLEGUE: ['📍 Llegó', '#E67E22'], TERMINE: ['✅ Terminó', '#1E8449'] };
   const ok = (p) => p && isFinite(+p.lat) && isFinite(+p.lng) && p.lat !== null && p.lng !== null && !(+p.lat === 0 && +p.lng === 0);
   let mapa = null, capa = null, primera = true;
+  const PASOS = [['PROGRAMADA', '📅', 'Programada'], ['EN_CAMINO', '🚚', 'En camino'], ['EN_SITIO', '📍', 'En sitio'], ['EN_PROCESO', '🔧', 'En proceso'], ['FINALIZADA', '✅', 'Finalizada']];
+  const COL = { pend: '#3498DB', aten: '#D4AC0D', fin: '#1E8449', nov: '#C0392B' }, EVP = { EN_CAMINO: 'EN_CAMINO', LLEGUE: 'EN_SITIO', TERMINE: 'FINALIZADA' };
+  const hh = (t) => { const d = new Date(t); return t && !isNaN(d) ? String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''; };
+  function estado(p) {
+    const H = {}; let max = 0;
+    const m = (k, t) => { const i = PASOS.findIndex((x) => x[0] === k); if (i < 0) return; if (t && (!H[k] || String(t) < String(H[k]))) H[k] = t; if (i > max) max = i; };
+    (p.etapas || []).forEach((x) => m(x.e, x.t)); if (p.etapa) m(p.etapa);
+    (p.eventos || []).forEach((x) => m(EVP[x.evento], x.momento));
+    if (['EJECUTADA', 'REALIZADA'].includes(p.estado_visita)) m('FINALIZADA');
+    const nov = p.estado_visita === 'NO_REALIZADA' || !!p.novedad;
+    const c = nov ? 'nov' : (max === 4 ? 'fin' : (max > 0 ? 'aten' : 'pend'));
+    return { max, H, c, color: COL[c], texto: nov ? (p.estado_visita === 'NO_REALIZADA' ? 'No realizada' : 'Con novedad') : PASOS[max][2] };
+  }
+  const pasos = (p, e) => '<div class="pasos">' + PASOS.map(([k, ic, t], i) => '<span class="paso' + (i <= e.max ? ' ok' : '') + (i === e.max ? ' act' : '') + '" style="'
+    + (i <= e.max ? 'border-color:' + e.color + ';' : '') + (i === e.max ? 'background:' + e.color : '') + '">' + ic + ' ' + t + (e.H[k] ? ' <b>' + hh(e.H[k]) + '</b>' : '') + '</span>').join('')
+    + (e.c === 'nov' ? '<span class="paso act" style="background:' + COL.nov + '">⚠ ' + esc(e.texto + (p.novedad ? ': ' + p.novedad : '')) + '</span>' : '') + '</div>';
   const TZ = {};
   async function trazar(lin) {
     const k = lin.map((p) => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';');
@@ -55,20 +78,21 @@
     if (!d || !d.tecnico) { document.getElementById('cab').textContent = 'Rutero no encontrado.'; return; }
     document.getElementById('cab').textContent = d.tecnico + ' · ' + d.fecha + ' · ' + (d.estado === 'PUBLICADA' ? 'publicado' : 'borrador');
     const ps = (d.paradas || []).map((p, i) => Object.assign(p, { n: i + 1 }));
-    const hechas = ps.filter((p) => (p.eventos || []).some((e) => e.evento === 'TERMINE')).length;
-    document.getElementById('res').textContent = ps.length + ' visita(s) · ' + hechas + ' terminada(s)' + (d.partida && d.partida.nombre ? ' · sale de ' + d.partida.nombre : '');
-    document.getElementById('lista').innerHTML = ps.map((p) => { const u = (p.eventos || []).slice(-1)[0], e = u ? EVT[u.evento] : ['Pendiente', '#95A5A6'];
-      return '<div class="p"><span class="n">' + p.n + '</span><div style="flex:1"><b>' + esc((p.hora ? p.hora + ' · ' : '') + (p.cliente || '')) + '</b><br><span style="font-size:13px;color:#566573">'
-        + esc((p.serie || '') + ' · ' + (p.tipo || '')) + '</span><br><span class="ev" style="background:' + e[1] + '">' + e[0] + (u ? ' ' + String(u.momento).slice(11, 16) : '') + '</span>'
-        + (ok(p) ? '' : ' <span style="font-size:12px;color:#B9770E">sin ubicación</span>') + '</div></div>'; }).join('') || '<p>Sin visitas.</p>';
+    ps.forEach((p) => { p._e = estado(p); });
+    const hechas = ps.filter((p) => p._e.c === 'fin').length, nov = ps.filter((p) => p._e.c === 'nov').length;
+    document.getElementById('res').textContent = ps.length + ' visita(s) · ' + hechas + ' terminada(s)' + (nov ? ' · ' + nov + ' no realizada(s) o con novedad' : '') + (d.partida && d.partida.nombre ? ' · sale de ' + d.partida.nombre : '');
+    document.getElementById('lista').innerHTML = ps.map((p) => { const e = p._e;
+      return '<div class="p ' + e.c + '"><span class="n" style="background:' + e.color + '">' + p.n + '</span><div style="flex:1"><b>' + esc((p.hora ? p.hora + ' · ' : '') + (p.cliente || '')) + '</b> <span class="ev" style="background:' + e.color + '">' + esc(e.texto) + '</span><br><span style="font-size:13px;color:#566573">'
+        + esc((p.serie || '') + ' · ' + (p.tipo || '')) + (p.direccion ? ' · ' + esc(p.direccion) : '') + '</span>'
+        + (ok(p) ? (p.aprox ? ' <span style="font-size:12px;color:#B9770E">≈ aprox.</span>' : '') : ' <span style="font-size:12px;color:#B9770E">sin ubicación</span>') + pasos(p, e) + '</div></div>'; }).join('') || '<p>Sin visitas.</p>';
     if (!window.L) return;
     if (!mapa) { mapa = L.map('mapa'); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa); }
     if (capa) capa.remove(); capa = L.layerGroup().addTo(mapa);
     const pts = [], lin = [];
     if (ok(d.partida)) { L.marker([d.partida.lat, d.partida.lng]).addTo(capa).bindPopup('📍 ' + esc(d.partida.nombre || 'Partida')); pts.push([d.partida.lat, d.partida.lng]); lin.push([d.partida.lat, d.partida.lng]); }
-    const sig = ps.find((p) => !(p.eventos || []).some((e) => e.evento === 'TERMINE'));
-    ps.filter(ok).forEach((p) => { const u = (p.eventos || []).slice(-1)[0], c = u ? EVT[u.evento][1] : '#E67E22';
-      L.marker([p.lat, p.lng], { zIndexOffset: p === sig ? 500 : 0, icon: L.divIcon({ className: 'pin', html: '<span class="' + (p === sig ? 'sig' : '') + '" style="background:' + c + '">' + p.n + '</span>', iconSize: [26, 26] }) }).addTo(capa).bindPopup('<b>' + p.n + '. ' + esc(p.cliente || '') + '</b><br>' + esc(p.hora || ''));
+    const sig = ps.find((p) => !['fin', 'nov'].includes(p._e.c));
+    ps.filter(ok).forEach((p) => { const c = p._e.color;
+      L.marker([p.lat, p.lng], { zIndexOffset: p === sig ? 500 : 0, icon: L.divIcon({ className: 'pin', html: '<span class="' + (p === sig ? 'sig' : '') + (p.aprox ? ' aprox' : '') + '" style="background:' + c + ';border-color:#E67E22">' + p.n + '</span>', iconSize: [26, 26] }) }).addTo(capa).bindPopup('<b>' + p.n + '. ' + esc(p.cliente || '') + '</b><br>' + esc(p.hora || ''));
       pts.push([p.lat, p.lng]); lin.push([p.lat, p.lng]); });
     if (lin.length > 1) {
       const c0 = capa, t = await trazar(lin);

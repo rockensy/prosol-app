@@ -533,7 +533,7 @@ body.modo-admin #syncbar,body.modo-admin #app,body.modo-admin #tabbar,body.modo-
 .bod-err{color:#C0392B;font-size:13px;min-height:18px;margin-top:6px}
 @media(max-width:699px){.bod-kpis{grid-template-columns:repeat(2,1fr)}.bod-grid{grid-template-columns:1fr 1fr}.bod-sec{padding:12px 10px}}
 /* v4.14 · F2 Ruteo de técnicos */
-.ru-wrap{display:grid;grid-template-columns:minmax(320px,46%) 1fr;gap:10px;align-items:start}
+.ru-wrap{display:grid;grid-template-columns:minmax(300px,38%) minmax(0,1fr);gap:10px;align-items:start}
 .ru-mapa{height:calc(100vh - 230px);min-height:420px;border:1px solid var(--linea);border-radius:12px;position:sticky;top:8px;z-index:0}
 .ru-lista{min-width:0}
 .ru-pin span{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
@@ -556,3 +556,38 @@ tr.ru-arr{opacity:.4} tr.ru-sobre td{border-top:3px solid #F5A623}
 .mr-leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .mr-leg.on{border-color:#1C2733;font-weight:700}
 .mr-leg.off{opacity:.45}
+
+/* v4.17 · S1 pantalla que se ajusta · S2 pasos · S3 colores de estado · S4 en atención · S5 atendidas del día · D3 aprox. */
+.ru-der{min-width:0;display:flex;flex-direction:column;gap:6px}
+.ru-panel{overflow:auto;border:1px solid var(--linea);border-radius:12px;background:#fff;cursor:grab;overscroll-behavior:contain}
+.ru-panel.ru-paneo{cursor:grabbing;user-select:none}
+.ru-lista{height:calc(62vh - 120px);min-height:320px;padding:6px}
+.ru-hist{height:calc(38vh - 70px);min-height:200px}
+.ru-hist-tit{font-weight:700;font-size:14px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.ru-hist-tit small{font-weight:400;color:#888;font-size:11px;margin-left:auto}
+.ru-panel .card{margin:0 0 8px;box-shadow:none}
+.ru-tabla{min-width:600px;width:100%}
+.ru-panel .ru-tec{padding:8px 8px 8px 10px}
+.ru-th{min-width:1100px}
+.ru-tabla td{vertical-align:top;padding:5px 6px}
+.ru-tabla td.ru-n{white-space:nowrap;width:78px}
+.ru-tabla .ru-h{width:64px;padding:3px 4px;margin-top:2px}
+.ru-tabla .ru-tsel{width:132px}
+.ru-tabla td.ru-acc{white-space:nowrap;width:1%}
+.ru-tabla tr.ru-pas td{padding:2px 6px 8px;border-top:0}
+.ru-tabla tr[data-pid] td{border-bottom:0}
+.ru-pasos{display:flex;gap:4px;flex-wrap:wrap}
+.ru-paso{font-size:11px;border:1px solid #D5D8DC;border-radius:10px;padding:1px 7px;color:#909497;background:#F8F9F9;white-space:nowrap}
+.ru-paso.ok{color:#1C2733;background:#fff}
+.ru-paso.act{font-weight:700}
+.ru-paso b{font-weight:700}
+.ru-aten td{background:#FFF9DB !important}
+.ru-c-fin td.ru-n b{color:#1E8449}
+.ru-c-nov td{background:#FDEDEC}
+.ru-barra{position:sticky;bottom:-6px;background:#fff;display:flex;gap:8px;justify-content:flex-end;align-items:center;padding:6px 0;border-top:1px solid var(--linea)}
+.ru-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.ru-pin span{border-width:3px}
+.ru-pin span.aprox{border-style:dashed}
+.ru-pin span i{position:absolute;right:-8px;top:-8px;background:#B9770E;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 3px}
+.ru-pin span{position:relative}
+@media(max-width:899px){.ru-lista{height:60vh}.ru-hist{height:40vh}}
