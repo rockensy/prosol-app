@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.22</strong>
+        <strong>Versión PROSOL v4.23</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -215,7 +215,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.22';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.23';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -243,7 +243,7 @@ function arrancarApp(sesion) {
     ['novedades',    '📥 Novedades y reclamos'],   // v3.97 · W3 (lib/web_postventa.js)
     ['buscar',       '🔎 Buscar'],               // v3.97 · W3 (lib/web_buscador.js)
     ['inventario',   '📦 Inventario'],
-    ...(esAdmin ? [['bodega', '🏬 Bodega']] : []),   // v4.10: el ADMIN supervisa bodega y registra su WhatsApp
+    ...(esAdmin || (!esBod && String(sesion.perfil||'').toUpperCase() === 'OPERADOR') ? [['bodega', '🏬 Bodega']] : []),   // v4.10: el ADMIN supervisa bodega · v4.23 O1: el OPERADOR en consulta
     ['expedientes',  '🗂 Expedientes'],          // v3.99 · W4-5 (lib/web_expedientes.js)
     ['facturacion',  '💵 Facturación y proformas'],   // v4.00 · W5 + R-1 (lib/web_facturacion.js)
     ['reportes',     '📄 Reportes'],
@@ -251,10 +251,10 @@ function arrancarApp(sesion) {
     ['config',       '⚙ Configuración'],
   ];
   window._prosolBodega = esBod;
-  // v4.21 · perfil OPERADOR (oficina): sin Liquidación, Facturación, Configuración ni Bodega (lib/perfil.js)
+  // v4.21 · perfil OPERADOR (oficina): sin Liquidación, Facturación ni Configuración; Bodega en consulta (v4.23) (lib/perfil.js)
   const esOper = !esAdmin && !esBod && String(sesion.perfil||'').toUpperCase() === 'OPERADOR';
   window._prosolOperador = esOper;
-  const OPER_SIN = (window.PROSOL_PERFIL && PROSOL_PERFIL.OPER_SIN_WEB) || ['liquidacion', 'facturacion', 'config', 'bodega'];
+  const OPER_SIN = (window.PROSOL_PERFIL && PROSOL_PERFIL.OPER_SIN_WEB) || ['liquidacion', 'facturacion', 'config'];
   const MENU = esBod ? MENU0.filter(([id]) => !['liquidacion', 'facturacion', 'config'].includes(id)) : esOper ? MENU0.filter(([id]) => !OPER_SIN.includes(id)) : MENU0;
   // Nav — llenar la fila 2 del topbar (estructura ya en HTML)
   const nav = $id('nav');
@@ -274,7 +274,7 @@ function arrancarApp(sesion) {
 function ir(v) {
   try { window.scrollTo(0, 0); } catch (e) {}   // v4.20 · P1: cada pantalla abre arriba (el menú fijo no tapa sus pestañas)
   if (window._prosolBodega && ['liquidacion', 'facturacion', 'config'].includes(v)) v = 'bodega';   // v4.10 · perfil Bodega
-  if (window._prosolOperador && ((window.PROSOL_PERFIL && PROSOL_PERFIL.OPER_SIN_WEB) || ['liquidacion', 'facturacion', 'config', 'bodega']).includes(v)) v = 'dashboard';   // v4.21 · perfil OPERADOR
+  if (window._prosolOperador && ((window.PROSOL_PERFIL && PROSOL_PERFIL.OPER_SIN_WEB) || ['liquidacion', 'facturacion', 'config']).includes(v)) v = 'dashboard';   // v4.21 · perfil OPERADOR
   _vista = v;
   document.querySelectorAll('#nav button').forEach(b => {
     b.classList.toggle('activo', b.dataset.v === v);
@@ -2073,7 +2073,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.22</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.23</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
