@@ -1,5 +1,5 @@
 /* PROSOL Campo · service worker — cachea la app para uso sin internet. */
-const CACHE = "prosol-campo-v124";
+const CACHE = "prosol-campo-v125";
 const ASSETS = [
   "./index.html",
   "./style.css",
@@ -18,6 +18,8 @@ const ASSETS = [
   "./lib/api.js",
   "./lib/auth.js",
   "./lib/perfil.js",
+  "./lib/web_correccion.js",
+  "./lib/movil_correccion.js",
   "./lib/wa.js",
   "./lib/agenda.js",
   "./lib/novedades.js",
