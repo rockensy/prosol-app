@@ -591,3 +591,6 @@ tr.ru-arr{opacity:.4} tr.ru-sobre td{border-top:3px solid #F5A623}
 .ru-pin span i{position:absolute;right:-8px;top:-8px;background:#B9770E;color:#fff;font-style:normal;font-size:10px;border-radius:8px;padding:0 3px}
 .ru-pin span{position:relative}
 @media(max-width:899px){.ru-lista{height:60vh}.ru-hist{height:40vh}}
+/* v4.18 · C2 número de orden editable · C1 pin arrastrable */
+.ru-pos{width:44px;font-weight:700;font-size:14px;padding:2px 3px;border:1px solid #D5D8DC;border-radius:6px;text-align:center}
+.ru-pin.leaflet-marker-draggable{cursor:move}

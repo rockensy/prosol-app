@@ -94,6 +94,8 @@
     ps.filter(ok).forEach((p) => { const c = p._e.color;
       L.marker([p.lat, p.lng], { zIndexOffset: p === sig ? 500 : 0, icon: L.divIcon({ className: 'pin', html: '<span class="' + (p === sig ? 'sig' : '') + (p.aprox ? ' aprox' : '') + '" style="background:' + c + ';border-color:#E67E22">' + p.n + '</span>', iconSize: [26, 26] }) }).addTo(capa).bindPopup('<b>' + p.n + '. ' + esc(p.cliente || '') + '</b><br>' + esc(p.hora || ''));
       pts.push([p.lat, p.lng]); lin.push([p.lat, p.lng]); });
+    if (ok(d.fin)) { L.marker([d.fin.lat, d.fin.lng]).addTo(capa).bindPopup('↩ Regresa a ' + esc(d.fin.nombre || 'punto')); lin.push([d.fin.lat, d.fin.lng]); pts.push([d.fin.lat, d.fin.lng]);
+      document.getElementById('res').textContent += ' · regresa a ' + (d.fin.nombre || 'punto'); }   // v4.18 · C3 fin de ruta
     if (lin.length > 1) {
       const c0 = capa, t = await trazar(lin);
       if (c0 !== capa) return;
