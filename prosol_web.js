@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.19</strong>
+        <strong>Versión PROSOL v4.20</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -214,7 +214,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.19';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.20';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -267,6 +267,7 @@ function arrancarApp(sesion) {
 }
 
 function ir(v) {
+  try { window.scrollTo(0, 0); } catch (e) {}   // v4.20 · P1: cada pantalla abre arriba (el menú fijo no tapa sus pestañas)
   if (window._prosolBodega && ['liquidacion', 'facturacion', 'config'].includes(v)) v = 'bodega';   // v4.10 · perfil Bodega
   _vista = v;
   document.querySelectorAll('#nav button').forEach(b => {
@@ -717,6 +718,14 @@ function _liqRender() {
         <button class="btn-web sec" onclick="_liqVerPendientes()">➕ Solo pendientes</button>
         <button class="btn-web sec" onclick="_liqVerTodas()">↺ Ver todas</button>
       </div>
+      <!-- v4.20 · L2: acciones arriba, debajo de los filtros -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" id="liq-acciones">
+        <button class="btn-web" style="background:#B9770E;color:#fff" onclick="_liqEditarOT()">✏️ Editar OT</button>
+        <button class="btn-web prim" onclick="_liqGenerar()">🧮 Generar liquidación</button>
+        <button class="btn-web" style="background:#117A65;color:#fff" onclick="_liqPagarDirecto()">💵 Pagar / Liquidar</button>
+        <button class="btn-web sec" onclick="_liqRefrescar()">🔄 Refrescar</button>
+        <span style="font-size:11px;color:#566573;align-self:center">Clic en la fila: marcar · doble clic en el valor: editarlo</span>
+      </div>
     </div>
 
     <div style="display:grid;grid-template-columns:1fr 380px;gap:12px">
@@ -726,7 +735,7 @@ function _liqRender() {
           <span id="liq-rotulo" style="font-weight:600;font-size:13px;color:var(--azul)">Todas las órdenes</span>
           <input id="liq-q" type="search" placeholder="Buscar cliente, N° OT, serie..." class="inp-web" style="width:260px" oninput="_liqFiltrar()">
         </div>
-        <div style="overflow-x:auto">
+        <div class="liq-panel" id="liq-panel-ot">
           <table class="tbl-web" id="liq-tbl-ot" style="width:100%;font-size:12px">
             <thead><tr>
               <th style="width:40px">Incl.</th>
@@ -741,11 +750,6 @@ function _liqRender() {
           <span id="liq-iva">IVA: $0.00</span>
           <span id="liq-tot" style="color:var(--naranja);margin-left:auto">TOTAL: $0.00</span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <button class="btn-web prim" onclick="_liqGenerar()">🧮 Generar liquidación</button>
-          <button class="btn-web" style="background:#117A65;color:#fff" onclick="_liqPagarDirecto()">💵 Pagar / Liquidar</button>
-          <button class="btn-web sec" onclick="_liqRefrescar()">🔄 Refrescar</button>
-        </div>
       </div>
 
       <!-- Panel derecho: liquidaciones + abonos -->
@@ -757,6 +761,7 @@ function _liqRender() {
             <tbody id="liq-tbody-liq"></tbody>
           </table>
         </div>
+        <div id="liq-valida" style="font-size:12px;margin:6px 0 0"></div>
         <div style="font-weight:700;font-size:13px;margin:10px 0 4px">Abonos</div>
         <div style="overflow-y:auto;max-height:120px">
           <table class="tbl-web" style="width:100%;font-size:12px">
@@ -908,7 +913,14 @@ window._liqVerTodas = function() {
 
 window._liqFiltrar = function() { _liqPintarOTs(); };
 
+function _liqAltoPanel() {   // v4.20 · L1: la ventana llega hasta el borde inferior de la pantalla, con los totales a la vista
+  const el = $id('liq-panel-ot'); if (!el) return;
+  const top = el.getBoundingClientRect().top + window.scrollY;
+  el.style.height = Math.max(260, window.innerHeight - top - 70) + 'px';
+}
+window.addEventListener('resize', () => { try { _liqAltoPanel(); } catch (e) {} });
 function _liqPintarOTs(soloPend) {
+  _liqPanear($id('liq-panel-ot')); _liqAltoPanel();
   const tbody = $id('liq-tbody-ot');
   if (!tbody) return;
   const q = ($id('liq-q')?.value || '').toLowerCase().trim();
@@ -938,13 +950,14 @@ function _liqPintarOTs(soloPend) {
     const liqNum = pend ? '' : ((_liqDatos.liqList||[]).find(l=>l.id===o.id_liquidacion)||{}).numero||'';
     const liqTxt = pend ? '<span style="color:#888;font-size:11px">PENDIENTE</span>'
       : '<span style="color:#117A65;font-size:11px;font-weight:600">N°' + liqNum + '</span>';
-    return `<tr onclick="_liqToggle('${o.id}','${pend}')" style="cursor:pointer;background:${bgColor}">
+    const ult = _liqDatos.ultima === o.id ? ';outline:2px solid #B9770E;outline-offset:-2px' : '';
+    return `<tr data-id="${o.id}" onclick="_liqToggle('${o.id}','${pend}')" style="cursor:pointer;background:${bgColor}${ult}">
       <td style="text-align:center;font-size:14px">${incl}</td>
       <td>${ESC(o.numero_ot||'—')}</td>
       <td>${ESC(o.fecha||'—')}</td>
       <td>${ESC(o._cli)}</td>
       <td>${ESC(o.serie||'—')}</td>
-      <td>$${parseFloat(o.valor_total||0).toFixed(2)}</td>
+      <td class="liq-val" ondblclick="_liqEditarCelda(event,'${o.id}')" title="${pend ? 'Doble clic para editar el valor' : 'OT liquidada: no se modifica'}">$${parseFloat(o.valor_total||0).toFixed(2)}${pend ? ' <span style="color:#B9770E">✎</span>' : ''}</td>
       <td>${liqTxt}</td>
     </tr>`;
   }).join('');
@@ -954,9 +967,84 @@ function _liqPintarOTs(soloPend) {
 window._liqToggle = function(id, pend) {
   const o = _liqDatos.ots.find(x => x.id === id);
   if (!o) return;
+  if (_liqDatos._panMovio) { _liqDatos._panMovio = false; return; }   // fue un arrastre para desplazar
   o._marcada = !o._marcada;
-  _liqPintarOTs();
+  const prev = _liqDatos.ultima; _liqDatos.ultima = id;
+  // v4.20: se actualiza solo la fila (sin repintar la lista), así el doble clic en el valor funciona y no salta el desplazamiento
+  const tb = $id('liq-tbody-ot'), tr = tb && tb.querySelector('tr[data-id="' + id + '"]');
+  if (!tr) { _liqPintarOTs(); return; }
+  const pe = !o.id_liquidacion, marc = o._marcada;
+  tr.cells[0].textContent = pe ? (marc ? '☑' : '☐') : (marc ? '🔓☑' : '🔒☐');
+  if (prev && prev !== id) { const tp = tb.querySelector('tr[data-id="' + prev + '"]'); if (tp) { tp.style.outline = ''; } }
+  tr.style.outline = '2px solid #B9770E'; tr.style.outlineOffset = '-2px';
+  _liqRecalcular();
 };
+
+// ── v4.20 · L3/L4 editar el valor de una OT pendiente (las liquidadas no se modifican) ──
+function _liqOTaEditar() {
+  const marc = _liqDatos.ots.filter(o => o._marcada);
+  let o = _liqDatos.ots.find(x => x.id === _liqDatos.ultima && x._marcada) || (marc.length === 1 ? marc[0] : null);
+  if (!o) { toast(marc.length ? '✏️ Marque solo la OT que desea editar (o use doble clic en su valor)' : '✏️ Marque la OT que desea editar (clic en su fila)'); return null; }
+  if (o.id_liquidacion) { const n = ((_liqDatos.liqList||[]).find(l => l.id === o.id_liquidacion) || {}).numero || ''; toast('🔒 La OT ' + (o.numero_ot||'') + ' ya está liquidada (N°' + n + '): no se modifica'); return null; }
+  return o;
+}
+window._liqEditarOT = function() {
+  const o = _liqOTaEditar(); if (!o) return;
+  const ro = (t, v) => `<label style="display:block;font-size:12px;color:#566573;margin-top:6px">${t}</label><input class="inp-web" value="${ESC(v||'')}" readonly style="background:#F4F6F7">`;
+  modal(`<h3>✏️ Editar OT ${ESC(o.numero_ot||'')}</h3>
+    <p style="font-size:12px;color:#566573;margin:0 0 6px">Los datos vienen de la OT cerrada por el técnico; aquí se edita el valor.</p>
+    ${ro('N° de OT', o.numero_ot)}${ro('Fecha', o.fecha)}${ro('Cliente', o._cli)}${ro('Serie del equipo', o.serie)}${ro('Tipo de OT', o.tipo_ot)}
+    <label style="display:block;font-size:13px;font-weight:700;margin-top:10px">Valor ($, sin IVA)</label>
+    <input id="liq-ed-val" class="inp-web" type="number" min="0" step="0.01" value="${parseFloat(o.valor_total||0).toFixed(2)}" style="font-size:16px;font-weight:700">
+    <p id="liq-ed-err" style="color:#C0392B;font-size:12px;margin:4px 0"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cancelar</button>
+    <button class="btn-web prim" id="liq-ed-ok">💾 Guardar valor</button></div>`);
+  const inp = $id('liq-ed-val'); inp.focus(); inp.select();
+  const ok = async () => { const r = await _liqGuardarValor(o.id, inp.value); if (r === true) cerrarModal(); else if (r) $id('liq-ed-err').textContent = r; };
+  $id('liq-ed-ok').onclick = ok;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+};
+window._liqEditarCelda = function(ev, id) {
+  ev.stopPropagation();
+  const o = _liqDatos.ots.find(x => x.id === id); if (!o) return;
+  if (o.id_liquidacion) { toast('🔒 OT liquidada: no se modifica'); return; }
+  const td = ev.currentTarget || ev.target.closest('td');
+  td.innerHTML = `<input type="number" min="0" step="0.01" class="inp-web liq-val-inp" value="${parseFloat(o.valor_total||0).toFixed(2)}" style="width:90px;padding:2px 4px">`;
+  const inp = td.querySelector('input'); inp.focus(); inp.select();
+  inp.onclick = e => e.stopPropagation();
+  let hecho = false;
+  inp.addEventListener('keydown', async e => {
+    if (e.key === 'Escape') { hecho = true; _liqPintarOTs(); }
+    if (e.key === 'Enter') { hecho = true; const r = await _liqGuardarValor(id, inp.value); if (r !== true) { toast('⚠ ' + r); } }
+  });
+  inp.addEventListener('blur', () => { if (!hecho) setTimeout(() => _liqPintarOTs(), 150); });
+};
+async function _liqGuardarValor(id, txt) {
+  const o = _liqDatos.ots.find(x => x.id === id); if (!o) return 'OT no encontrada';
+  if (o.id_liquidacion) return 'OT liquidada: no se modifica';
+  const v = Math.round(parseFloat(String(txt).replace(',', '.')) * 100) / 100;
+  if (!isFinite(v) || v < 0) return 'Valor no válido';
+  try {
+    const ahora = new Date().toISOString();
+    let quien = 'web'; try { const s = API.sesionNube && API.sesionNube(); quien = (s && s.usuario) || (window._prosolSesion || {}).usuario || 'web'; } catch (e) {}
+    // editado_web: el escritorio aplica el valor en la próxima sincronización (mismo camino que Órdenes web; nunca si está liquidada)
+    await API.update('ordenes', id, { valor_total: v, editado_web: ahora, editado_por: quien, actualizado: ahora, sync_origen: 'WEB' });
+    o.valor_total = v; o.editado_web = ahora;
+    _liqDatos.ultima = id;
+    toast('✅ OT ' + (o.numero_ot||'') + ': valor $' + v.toFixed(2));
+    _liqPintarOTs();
+    return true;
+  } catch (e) { return '❌ ' + e.message; }
+}
+// ── v4.20 · L1: la lista de OT se recorre arrastrando con el mouse (además de barras y rueda) ──
+function _liqPanear(el) {
+  if (!el || el._paneo) return; el._paneo = true;
+  let x0 = 0, y0 = 0, l0 = 0, t0 = 0, activo = false;
+  el.addEventListener('mousedown', e => { if (e.button !== 0 || e.target.closest('input,button,select,a')) return; activo = true; _liqDatos._panMovio = false; x0 = e.clientX; y0 = e.clientY; l0 = el.scrollLeft; t0 = el.scrollTop; });
+  window.addEventListener('mousemove', e => { if (!activo) return; const dx = e.clientX - x0, dy = e.clientY - y0; if (!_liqDatos._panMovio && Math.abs(dx) + Math.abs(dy) < 5) return;
+    _liqDatos._panMovio = true; el.classList.add('liq-paneo'); el.scrollLeft = l0 - dx; el.scrollTop = t0 - dy; e.preventDefault(); });
+  window.addEventListener('mouseup', () => { if (!activo) return; activo = false; el.classList.remove('liq-paneo'); setTimeout(() => { _liqDatos._panMovio = false; }, 50); });
+}
 
 function _liqRecalcular() {
   const marcadasPend = _liqDatos.ots.filter(o => o._marcada && !o.id_liquidacion);
@@ -993,6 +1081,16 @@ window._liqSelLiq = function(id) {
     parseFloat(l.saldo||0).toFixed(2) + '   (Total $' + parseFloat(l.total||0).toFixed(2) + ')';
   // Marcar las OT de esta liquidación en el treeview
   _liqDatos.filtroLiq = id;
+  // v4.20 · L5: suma de las OT de la liquidación contra su subtotal (solo para ver; la liquidación no se modifica)
+  const va = $id('liq-valida');
+  if (va) {
+    const susOt = (_liqDatos.ots || []).filter(o => o.id_liquidacion === id);
+    const suma = Math.round(susOt.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0) * 100) / 100;
+    const sub = Math.round(parseFloat(l.subtotal != null ? l.subtotal : (parseFloat(l.total || 0) / (1 + (parseFloat(l.iva_pct || 15) / 100)))) * 100) / 100;
+    const dif = Math.round((suma - sub) * 100) / 100;
+    va.innerHTML = 'Liq. N°' + ESC(l.numero || '') + ': ' + susOt.length + ' OT · suma de sus OT <b>$' + suma.toFixed(2) + '</b> · subtotal de la liquidación <b>$' + sub.toFixed(2) + '</b> · '
+      + (Math.abs(dif) < 0.005 ? '<b style="color:#117A65">✔ cuadra</b>' : '<b style="color:#C0392B">⚠ diferencia $' + dif.toFixed(2) + '</b>');
+  }
   const rot = $id('liq-rotulo');
   if (rot) rot.textContent = 'OT de la liquidación N°' + (l.numero||'');
   _liqPintarOTs();
@@ -1969,7 +2067,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.19</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.20</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
