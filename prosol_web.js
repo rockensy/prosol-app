@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.20</strong>
+        <strong>Versión PROSOL v4.21</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -144,7 +144,8 @@ async function doLogin() {
   const _adm = !!window._prosolAdminMovil;
   if (_adm && !API.hayNube()) { if(msg) msg.textContent = '⚠ Conecta Supabase (⚙) para el acceso administrador.'; return; }
   const _bodSes = (ses) => String(ses.perfil||'').toUpperCase() === 'OPERADOR' && String(ses.areas||'').toUpperCase().split(',').map(x=>x.trim()).includes('BODEGA');   // v4.10
-  const _noAdmin = (ses) => { if (_adm && String(ses.perfil||'').toUpperCase() !== 'ADMIN' && !_bodSes(ses)) { if(msg) msg.textContent = 'Solo el administrador puede usar este acceso.'; try{AUTH.logout();}catch(x){} return true; } return false; };
+  const _operSes = (ses) => String(ses.perfil||'').toUpperCase() === 'OPERADOR';   // v4.21: el OPERADOR (oficina) entra a la web desde el celular
+  const _noAdmin = (ses) => { if (_adm && String(ses.perfil||'').toUpperCase() !== 'ADMIN' && !_bodSes(ses) && !_operSes(ses)) { if(msg) msg.textContent = 'Solo el administrador puede usar este acceso.'; try{AUTH.logout();}catch(x){} return true; } return false; };
 
   function quitarLogin() {
     const lv = $id('loginWebPC'); if(lv) lv.remove();
@@ -214,7 +215,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.20';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.21';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -250,7 +251,11 @@ function arrancarApp(sesion) {
     ['config',       '⚙ Configuración'],
   ];
   window._prosolBodega = esBod;
-  const MENU = esBod ? MENU0.filter(([id]) => !['liquidacion', 'facturacion', 'config'].includes(id)) : MENU0;
+  // v4.21 · perfil OPERADOR (oficina): sin Liquidación, Facturación, Configuración ni Bodega (lib/perfil.js)
+  const esOper = !esAdmin && !esBod && String(sesion.perfil||'').toUpperCase() === 'OPERADOR';
+  window._prosolOperador = esOper;
+  const OPER_SIN = (window.PROSOL_PERFIL && PROSOL_PERFIL.OPER_SIN_WEB) || ['liquidacion', 'facturacion', 'config', 'bodega'];
+  const MENU = esBod ? MENU0.filter(([id]) => !['liquidacion', 'facturacion', 'config'].includes(id)) : esOper ? MENU0.filter(([id]) => !OPER_SIN.includes(id)) : MENU0;
   // Nav — llenar la fila 2 del topbar (estructura ya en HTML)
   const nav = $id('nav');
   nav.innerHTML = '';
@@ -269,6 +274,7 @@ function arrancarApp(sesion) {
 function ir(v) {
   try { window.scrollTo(0, 0); } catch (e) {}   // v4.20 · P1: cada pantalla abre arriba (el menú fijo no tapa sus pestañas)
   if (window._prosolBodega && ['liquidacion', 'facturacion', 'config'].includes(v)) v = 'bodega';   // v4.10 · perfil Bodega
+  if (window._prosolOperador && ((window.PROSOL_PERFIL && PROSOL_PERFIL.OPER_SIN_WEB) || ['liquidacion', 'facturacion', 'config', 'bodega']).includes(v)) v = 'dashboard';   // v4.21 · perfil OPERADOR
   _vista = v;
   document.querySelectorAll('#nav button').forEach(b => {
     b.classList.toggle('activo', b.dataset.v === v);
@@ -427,7 +433,7 @@ VIEWS.solicitudes = async () => {
       <select id="solEst" class="inp-web" style="max-width:200px">
         <option value="">Todos los estados</option><option>SOLICITADA</option><option>AUTORIZADA</option><option>RECHAZADA</option>
       </select>
-      <button class="btn-web prim" id="solNueva">＋ Nueva visita autorizada</button>
+      ${window._prosolOperador ? '<span style="font-size:12px;color:#888">Solo consulta (autorizan ADMIN y supervisor)</span>' : '<button class="btn-web prim" id="solNueva">＋ Nueva visita autorizada</button>'}
     </div>
     <div id="solForm"></div><div id="solLista">Cargando…</div></div>
     <div class="card"><h2>✍️ Autorizaciones de clientes (mensajes de Programación)</h2>
@@ -446,7 +452,7 @@ VIEWS.solicitudes = async () => {
     const est = $id('solEst').value;
     const f = filas.filter(r => !est || r.estado === est).map(r => {
       const col = r.estado === 'SOLICITADA' ? '#E67E22' : r.estado === 'AUTORIZADA' ? '#27AE60' : '#E74C3C';
-      const acc = r.estado === 'SOLICITADA'
+      const acc = r.estado === 'SOLICITADA' && !window._prosolOperador
         ? `<button class="btn-web mini prim" data-a="${r.id}" data-r="AUTORIZADA">Autorizar</button> <button class="btn-web mini" data-a="${r.id}" data-r="RECHAZADA">Rechazar</button>` : '';
       return [ESC(String(r.creado||'').slice(0,16).replace('T',' ')),
         `<b style="color:${r.clase==='URGENTE'?'#E74C3C':'#2471A3'}">${r.clase==='URGENTE'?'URGENTE':'NO PROGRAMADA'}</b>`,
@@ -464,7 +470,7 @@ VIEWS.solicitudes = async () => {
     }));
   }
   $id('solEst').addEventListener('change', pintar);
-  $id('solNueva').addEventListener('click', () => {
+  if ($id('solNueva')) $id('solNueva').addEventListener('click', () => {
     const opt = eq.slice().sort((a,b)=>String(a.serie).localeCompare(String(b.serie)))
       .map(e => `<option value="${ESC(e.id)}">${ESC(e.serie)} · ${ESC((cliMap[e.id_cliente]||{}).razon_social||'—')}</option>`).join('');
     const tipos = acts.map(a => `<option>${ESC(a.descripcion)}</option>`).join('');
@@ -2067,7 +2073,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.20</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.21</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
