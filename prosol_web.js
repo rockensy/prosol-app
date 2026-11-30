@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.21</strong>
+        <strong>Versión PROSOL v4.22</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -215,7 +215,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.21';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.22';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -1768,9 +1768,9 @@ VIEWS.reportes = async ()=>{
           <p><b>Ciudad:</b> ${ESC(cli.ciudad||'—')}</p><p><b>Estado:</b> ${ESC(eq.estado||'—')}</p></div>
       </div>
       ${ots.length?`<div style="margin-top:12px"><b>Historial de mantenimiento (${ots.length} OT):</b>`+
-        tabla(['N°','Fecha','Tipo','Técnico','Horas máq.','Estado'],
+        tabla(['N°','Fecha','Tipo','Técnico','Recibió','Horas máq.','Estado'],
           ots.map(o=>[`<b>${ESC(o.numero_ot||'—')}</b>`,ESC(o.fecha||'—'),ESC(o.tipo_ot||'—'),
-            ESC(o.firma_realiza||'—'),o.horas_maquina||'—',
+            ESC(o.firma_realiza||'—'),ESC(o.firma_recibe||'—'),o.horas_maquina||'—',
             `<span style="color:${{'REALIZADO':'#27AE60','EN PROCESO':'#F39C12','POR REVISAR':'#E67E22'}[o.estado]||'#888'};font-weight:700">${ESC(o.estado||'—')}</span>`]))+'</div>':'<p style="color:#888">Sin OT registradas para este equipo.</p>'}
     </div>`;
   });
@@ -2073,7 +2073,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.21</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.22</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');

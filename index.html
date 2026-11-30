@@ -49,7 +49,7 @@
 <!-- Barra de estado de sincronización (signature, siempre visible) -->
 <header id="syncbar" class="syncbar">
   <div class="syncbar-left">
-    <span class="brand">PROSOL</span><span class="brand-sub">Campo</span><span class="brand-ver" id="brand-ver">v4.21</span>
+    <span class="brand">PROSOL</span><span class="brand-sub">Campo</span><span class="brand-ver" id="brand-ver">v4.22</span>
   </div>
   <div class="syncbar-right">
     <button id="chip-catalogo" class="chip" data-go="oficina">
@@ -364,6 +364,9 @@
       <span class="field-label">Firma del cliente</span>
       <canvas id="firma" class="firma" width="600" height="220"></canvas>
       <button class="mini" id="btn-limpiar-firma">Borrar firma</button>
+      <span class="field-label" style="margin-top:10px">Quién recibe</span>
+      <input type="text" id="ot-recibe" placeholder="Nombre de quien recibe el equipo (opcional)" autocomplete="off">
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:.92rem"><input type="checkbox" id="ot-noatendido"> NO FUIMOS ATENDIDOS POR EL CLIENTE</label>
     </div>
 
     <div class="sticky-foot two">

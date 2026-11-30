@@ -85,7 +85,8 @@
         ${r.ubicacion ? `<p style="margin:10px 0 0;font-size:.88rem">📍 <a href="${esc(r.ubicacion)}" target="_blank" rel="noopener">Ubicación del servicio</a></p>` : ''}
         </div>`;
       if ((r.fotos || []).length) h += `<div class="card"><h2>📷 Evidencia fotográfica</h2><div class="fotos">` + r.fotos.map((f) => `<img src="${esc(f)}" alt="Foto del servicio">`).join('') + `</div></div>`;
-      if (r.firma) h += `<div class="card"><h2>✍️ Conformidad del cliente</h2><img class="firma" src="${esc(r.firma)}" alt="Firma del cliente"></div>`;
+      if (r.firma || r.recibe) h += `<div class="card"><h2>✍️ Conformidad del cliente</h2>${r.firma ? `<img class="firma" src="${esc(r.firma)}" alt="Firma del cliente">` : ''}`   // v4.22 · quién recibe
+        + (r.recibe ? `<p style="margin:8px 0 0;font-size:.95rem">${r.no_atendido ? '⚠️ ' + esc(r.recibe) : '<b>Recibido por:</b> ' + esc(r.recibe)}</p>` : '') + `</div>`;
       h += `<div class="card noprint"><button class="btn" id="btn-pdf">🖨️ Guardar / imprimir PDF</button>
         <p class="nota" style="margin:8px 0 0">Constancia disponible hasta el ${esc(fecha((s.expira || '').slice(0, 10)))}.</p></div>`;
     } else if (fin) {

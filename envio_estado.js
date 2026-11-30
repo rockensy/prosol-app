@@ -45,7 +45,7 @@
     clase_visita: o.CLASE_VISITA || null, horas_maquina: o.HORAS_MAQUINA || null,
     gps_lat: o.GPS_LAT || null, gps_lng: o.GPS_LON || null,
     gps_link: (o.GPS_LAT && o.GPS_LON) ? 'https://maps.google.com/?q=' + o.GPS_LAT + ',' + o.GPS_LON : null,
-    firma_realiza: tecnico || '', origen: 'CAMPO'
+    firma_realiza: tecnico || '', firma_recibe: o.FIRMA_RECIBE || '', origen: 'CAMPO'   // v4.22 · quién recibe
   });
 
   // Sube una OT completa; si ya existe en la nube solo agrega lo que falte (reintento seguro)

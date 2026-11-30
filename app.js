@@ -694,6 +694,8 @@ function nuevaOT(equipo, tipo, ctx) {
   else { estado._otEquipo = null; $("#ot-serie").value = ""; $("#ot-cliente-info").textContent = ""; pintarSitioOT(); }
   cargarActividadesDelTipo();   // carga automática del combo seleccionado
   pintarFotos(); limpiarFirma();
+  if ($("#ot-recibe")) { $("#ot-recibe").value = ""; $("#ot-recibe").disabled = false; }   // v4.22 · quién recibe
+  if ($("#ot-noatendido")) $("#ot-noatendido").checked = false;
   ir("nueva-ot");
 }
 // Carga las actividades del tipo seleccionado como un RUBRO (combo) con sus
@@ -842,6 +844,8 @@ const firma = { cv: null, ctx: null, dibujando: false, tieneTrazo: false };
 function initFirma() {
   firma.cv = $("#firma"); firma.ctx = firma.cv.getContext("2d");
   ajustarFirma(); limpiarFirma();
+  // v4.22 · «NO FUIMOS ATENDIDOS POR EL CLIENTE»: firma y nombre no aplican; el respaldo son las fotos
+  const _noAt = $("#ot-noatendido"); if (_noAt) _noAt.addEventListener("change", () => { const r = $("#ot-recibe"); if (r) { r.disabled = _noAt.checked; if (_noAt.checked) r.value = ""; } if (_noAt.checked) limpiarFirma(); });
   const pos = (ev) => {
     const r = firma.cv.getBoundingClientRect();
     const t = ev.touches ? ev.touches[0] : ev;
@@ -899,7 +903,8 @@ function guardarOT() {
   // AVISO: faltan evidencias (fotos o firma)
   const faltantes = [];
   if (!estado.fotos.length) faltantes.push("fotos");
-  if (!firma.tieneTrazo) faltantes.push("firma del cliente");
+  const noAtendido = !!($("#ot-noatendido") && $("#ot-noatendido").checked);   // v4.22
+  if (!firma.tieneTrazo && !noAtendido) faltantes.push("firma del cliente");
   if (faltantes.length) {
     if (!confirm("Esta orden no tiene " + faltantes.join(" ni ") + ".\n\n"
       + "¿Guardar de todas formas?")) return;
@@ -918,6 +923,8 @@ function guardarOT() {
     CLASE_VISITA: (estado._otCtx || {}).clase || "NO_PROGRAMADA",
     SOLICITUD_ID: ((estado._otCtx || {}).sol || {}).id || null,
     TRABAJO_REALIZADO: $("#ot-obs").value.trim(),
+    FIRMA_RECIBE: noAtendido ? "NO FUIMOS ATENDIDOS POR EL CLIENTE" : (($("#ot-recibe") || {}).value || "").trim(),   // v4.22 · quién recibe
+    NO_ATENDIDO: noAtendido,
     OBSERVACIONES: $("#ot-obs").value.trim(),
     HORAS_MAQUINA: $("#ot-horas").value ? Number($("#ot-horas").value) : null,
     GPS_LAT: _ubicacionOT?.lat || null,
@@ -934,7 +941,7 @@ function guardarOT() {
     orden.FOTOS.push(nombre);
     orden._fotos.push({ nombre, dataUrl: f.dataUrl });
   });
-  if (firma.tieneTrazo) {
+  if (firma.tieneTrazo && !noAtendido) {
     const nombre = `${cod}_firma.jpg`;
     orden.FIRMA = nombre;
     orden._fotos.push({ nombre, dataUrl: firma.cv.toDataURL("image/jpeg", 0.85) });
@@ -1087,6 +1094,8 @@ function abrirOrdenHistorial(idx) {
     <div style="margin:4px 0 10px;font-size:.92rem">${acts || "—"}</div>
     <div class="field-label">Trabajo / observaciones</div>
     <div style="margin:4px 0 10px;font-size:.92rem">${h.TRABAJO_REALIZADO || "—"}</div>
+    <div class="field-label">Quién recibe</div>
+    <div style="margin:4px 0 10px;font-size:.92rem">${ESC(h.FIRMA_RECIBE || "—")}</div>
     ${h.GPS_LAT && h.GPS_LON ? `<div class="row-sub" style="margin-bottom:6px">📍
       <a href="https://maps.google.com/?q=${h.GPS_LAT},${h.GPS_LON}" target="_blank"
         style="color:var(--azul)">Ver ubicación del servicio en el mapa</a></div>` : ""}
@@ -1156,6 +1165,7 @@ function resumenOrdenTexto(h) {
   if (h.GPS_LAT && h.GPS_LON) L.push("", "📍 *Ubicación del servicio*", "https://maps.google.com/?q=" + h.GPS_LAT + "," + h.GPS_LON);
   const nf = (h._fotos || []).length;
   L.push("");
+  if (h.FIRMA_RECIBE) L.push(h.NO_ATENDIDO ? "⚠️ *" + h.FIRMA_RECIBE + "*" : "🙋 *Recibido por:* " + h.FIRMA_RECIBE, "");   // v4.22
   L.push("📷 " + nf + " foto(s) adjunta(s)" + (h.FIRMA ? " · ✍️ con firma del cliente" : ""));
   L.push(PIE_WA);
   return L.join("\n");
@@ -2312,6 +2322,7 @@ async function publicarCierre(h, confirmadas) {
       .map(a => ({ d: a.DESCRIPCION, n: a.NIVEL })),
     observaciones: h.TRABAJO_REALIZADO || "",
     ubicacion: h.GPS_LAT && h.GPS_LON ? "https://maps.google.com/?q=" + h.GPS_LAT + "," + h.GPS_LON : null,
+    recibe: h.FIRMA_RECIBE || null, no_atendido: !!h.NO_ATENDIDO,   // v4.22
     fotos: red, firma: firma ? await alAlmacen(await reducirFoto(firma.dataUrl, 500), Date.now() + "_firma.jpg") : null
   };
   publicarSeg(token, Object.assign(base, {
@@ -2820,7 +2831,7 @@ function escucharArchivosEntrantes() {
 }
 
 // ---------- Arranque ----------
-const APP_VERSION = "v4.21";
+const APP_VERSION = "v4.22";
 async function init() {
   // v3.70: pedir al navegador que NO borre solo los datos de la app (órdenes y fotos sin enviar)
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()); } catch (e) {}
