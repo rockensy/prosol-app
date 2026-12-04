@@ -4,7 +4,7 @@
    - Cada OT queda rastreada (✅ en oficina / ⏳ pendiente / ⚠ error con el motivo), por técnico.
    - Fuente: el historial del técnico (antes solo miraba las órdenes sin empaquetar: al crear el ZIP
      la lista quedaba vacía y la OT ya no se podía subir).
-   - No duplica: si la OT (N° + serie, origen CAMPO) ya está en la nube, solo completa lo que le falte.
+   - No duplica: si la OT ya está en la nube (por su id, o N° + serie + fecha con cualquier origen), solo completa lo que le falte.
    - Sin internet no se pierde nada: queda pendiente y se reintenta sola.
    Va FUERA del IIFE de app.js: usa window._prosolEstado y API (lib/api.js). */
 (() => {
@@ -19,7 +19,7 @@
   const ahora = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
   const toast = (m, t) => { if (typeof toastG === 'function') toastG(m, t); };
   const hayNube = () => typeof API !== 'undefined' && API.hayNube();
-  let subiendo = null;
+  let subiendo = null, ultimoId = null;
 
   // Todas las órdenes del técnico (historial + las aún no empaquetadas), sin repetir
   function fuente() {
@@ -49,10 +49,20 @@
   });
 
   // Sube una OT completa; si ya existe en la nube solo agrega lo que falte (reintento seguro)
-  async function subirUna(o, tecnico) {
-    const ya = await API.select('ordenes', { numero_ot: o.NUMERO_OT || '', serie: o.SERIE || '', origen: 'CAMPO' });
-    let id = ya && ya.length ? ya[0].id : null, nota = id ? 'ya estaba en la nube; se completó' : '';
+  async function subirUna(o, tecnico, idPrevio) {
+    // v4.35: la OT se busca por su id de la nube (si ya se subió antes) o por N° + serie + fecha con CUALQUIER origen:
+    // si la oficina ya la unió (RECONCILIADO / ESCRITORIO) no se vuelve a crear (antes solo miraba origen CAMPO → duplicaba).
+    let id = null;
+    if (idPrevio) { const r0 = await API.select('ordenes', { id: idPrevio }); id = r0 && r0.length ? r0[0].id : null; }
+    if (!id) {
+      const f = { numero_ot: o.NUMERO_OT || '', serie: o.SERIE || '' };
+      if (o.FECHA) f.fecha = String(o.FECHA).slice(0, 10);
+      const ya = await API.select('ordenes', f);
+      id = ya && ya.length ? ya[0].id : null;
+    }
+    let nota = id ? 'ya estaba en la nube; se completó' : '';
     if (!id) { const r = await API.insert('ordenes', cuerpo(o, tecnico)); id = r && r.id; }
+    ultimoId = id;
     if (!id) throw new Error('La nube no devolvió el id de la orden');
     const acts = (o.ACTIVIDADES || []).filter((a) => a && a.DESCRIPCION);
     if (acts.length) {
@@ -108,11 +118,12 @@
     for (const o of pend) {
       const k = idOT(o);
       try {
-        const r = await subirUna(o, e.tecnico);
+        ultimoId = null;
+        const r = await subirUna(o, e.tecnico, (d.ordenes[k] || {}).id_sb);
         d.ordenes[k] = { ok: true, ts: ahora(), id_sb: r.id, nota: r.nota };
         ok++;
       } catch (err) {
-        d.ordenes[k] = { ok: false, ts: ahora(), err: String((err && err.message) || err).slice(0, 300) };
+        d.ordenes[k] = { ok: false, ts: ahora(), id_sb: ultimoId || (d.ordenes[k] || {}).id_sb || null, err: String((err && err.message) || err).slice(0, 300) };
         fail++;
       }
       guardar(e.tecnico, d);
