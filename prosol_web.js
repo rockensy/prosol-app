@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.27</strong>
+        <strong>Versión PROSOL v4.28</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -215,7 +215,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.27';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.28';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -663,7 +663,7 @@ VIEWS.liquidacion = async () => {
     // Construir mapa OT → id_liquidacion desde ots_json
     const otNumToLiqId = {};
     liqList.forEach(l => {
-      (l._ots || []).forEach(o => { if (o.numero_ot) otNumToLiqId[String(o.numero_ot)] = l.id; });
+      (l._ots || []).forEach(o => { if (o.numero_ot) otNumToLiqId[String(o.numero_ot) + '|' + String(o.fecha || '').slice(0, 10)] = l.id; });   // v4.28: N° + fecha
     });
     // Deduplicar OT repetidas (defensa). v4.27: la clave es N° + fecha + serie: el mismo N° en otra fecha o equipo es otra OT.
     const _vistas = {};
@@ -680,7 +680,7 @@ VIEWS.liquidacion = async () => {
       _modelo: eqMap[o.id_equipo] || '',
       _marcada: false,
       // Si la OT está en algún ots_json, marcarla como liquidada
-      id_liquidacion: o.id_liquidacion || otNumToLiqId[String(o.numero_ot)] || null
+      id_liquidacion: o.id_liquidacion || otNumToLiqId[String(o.numero_ot) + '|' + String(o.fecha || '').slice(0, 10)] || null
     }));
     _liqDatos.liqList = liqList;
     _liqDatos.ajustes = {};
@@ -731,7 +731,7 @@ function _liqRender() {
         <button class="btn-web prim" onclick="_liqGenerar()">🧮 Generar liquidación</button>
         <button class="btn-web" style="background:#117A65;color:#fff" onclick="_liqPagarDirecto()">💵 Pagar / Liquidar</button>
         <button class="btn-web sec" onclick="_liqRefrescar()">🔄 Refrescar</button>
-        <span style="font-size:11px;color:#566573;align-self:center">Clic en la fila: marcar · doble clic: editar la OT · ✏ ajustado · ⚠ el valor del sistema cambió después del ajuste (resolver antes de liquidar)</span>
+        <span style="font-size:11px;color:#566573;align-self:center">Clic en la fila: marcar · doble clic: editar la OT · clic en una liquidación: sus OT · ✏ ajustado · ⚠ el valor del sistema cambió después del ajuste (resolver antes de liquidar)</span>
       </div>
     </div>
 
@@ -892,18 +892,22 @@ window._liqBuscar = function() {
     hasta = _liqDomingo(desde);
     if ($id('liq-hasta')) $id('liq-hasta').value = hasta;
   }
+  // v4.28: la lista queda filtrada al periodo (pendientes y liquidadas) y se marcan las pendientes; se quita el filtro de liquidación
+  _liqDatos.filtroLiq = null; _liqDatos.selLiq = null; _liqDatos.periodo = { desde, hasta }; _liqDatos.resaltar = null;
   _liqDatos.ots.forEach(o => {
-    const en = o.fecha && o.fecha >= desde && o.fecha <= hasta;
+    const en = o.fecha && String(o.fecha).slice(0, 10) >= desde && String(o.fecha).slice(0, 10) <= hasta;
     if (en && !o.id_liquidacion) o._marcada = true;
   });
+  const n = _liqDatos.ots.filter(o => o.fecha && String(o.fecha).slice(0, 10) >= desde && String(o.fecha).slice(0, 10) <= hasta);
   const rot = $id('liq-rotulo');
-  if (rot) rot.textContent = 'Pendiente de liquidar del ' + desde + ' al ' + hasta;
+  if (rot) rot.textContent = 'OT del ' + desde + ' al ' + hasta + ': ' + n.length + ' (' + n.filter(o => !o.id_liquidacion).length + ' pendientes, marcadas)';
+  const va = $id('liq-valida'); if (va) va.innerHTML = '';
   _liqPintarOTs();
   _liqRecalcular();
 };
 
 window._liqVerPendientes = function() {
-  _liqDatos.filtroLiq = null;
+  _liqDatos.filtroLiq = null; _liqDatos.periodo = null; _liqDatos.resaltar = null;
   const rot = $id('liq-rotulo');
   if (rot) rot.textContent = 'Órdenes PENDIENTES de liquidación';
   _liqPintarOTs(true);
@@ -911,7 +915,7 @@ window._liqVerPendientes = function() {
 };
 
 window._liqVerTodas = function() {
-  _liqDatos.filtroLiq = null;
+  _liqDatos.filtroLiq = null; _liqDatos.periodo = null; _liqDatos.resaltar = null;
   const rot = $id('liq-rotulo');
   if (rot) rot.textContent = 'Todas las órdenes';
   _liqPintarOTs(false);
@@ -934,6 +938,7 @@ function _liqPintarOTs(soloPend) {
   let rows = _liqDatos.ots;
   if (soloPend === true) rows = rows.filter(o => !o.id_liquidacion);
   if (_liqDatos.filtroLiq) rows = rows.filter(o => o.id_liquidacion === _liqDatos.filtroLiq);
+  if (_liqDatos.periodo) { const pd = _liqDatos.periodo; rows = rows.filter(o => { const f = String(o.fecha || '').slice(0, 10); return f >= pd.desde && f <= pd.hasta; }); }
   if (q) rows = rows.filter(o =>
     [o.numero_ot, o._cli, o.serie, o.tipo_ot, o.estado].some(x => String(x||'').toLowerCase().includes(q))
   );
@@ -958,6 +963,7 @@ function _liqPintarOTs(soloPend) {
     const liqTxt = pend ? '<span style="color:#888;font-size:11px">PENDIENTE</span>'
       : '<span style="color:#117A65;font-size:11px;font-weight:600">N°' + liqNum + '</span>';
     const ult = _liqDatos.ultima === o.id ? ';outline:2px solid #B9770E;outline-offset:-2px' : '';
+    const rz = _liqDatos.resaltar && _liqDatos.resaltar[o.id];
     return `<tr data-id="${o.id}" onclick="_liqToggle('${o.id}','${pend}')" style="cursor:pointer;background:${bgColor}${ult}">
       <td style="text-align:center;font-size:14px">${incl}</td>
       <td>${ESC(o.numero_ot||'—')}</td>
@@ -966,7 +972,7 @@ function _liqPintarOTs(soloPend) {
       <td>${ESC(o.serie||'—')}</td>
       <td style="color:#566573">${o.valor_sistema == null ? '—' : '$' + parseFloat(o.valor_sistema).toFixed(2)}</td>
       <td class="liq-val" ondblclick="_liqEditarCelda(event,'${o.id}')" title="${pend ? (_liqConflicto(o) ? 'El valor del sistema cambió después del ajuste: doble clic para resolver' : 'Doble clic para editar la OT') : 'OT liquidada: no se modifica'}">$${parseFloat(o.valor_total||0).toFixed(2)}${o.valor_ajustado ? ' <span style="color:#B9770E" title="Ajustado con motivo">✏</span>' : ''}${pend && _liqConflicto(o) ? ' <span style="color:#C0392B" title="El valor del sistema cambió después del ajuste">⚠</span>' : ''}</td>
-      <td>${liqTxt}</td>
+      <td>${liqTxt}${rz ? '<div style="color:#C0392B;font-size:10px;font-weight:600">⚠ ' + ESC(rz) + '</div>' : ''}</td>
     </tr>`;
   }).join('');
   _liqRecalcular();
@@ -1162,24 +1168,14 @@ function _liqPintarLiqs() {
 }
 
 window._liqSelLiq = function(id) {
-  _liqDatos.selLiq = id;
+  _liqDatos.selLiq = id; _liqDatos.periodo = null; _liqDatos.resaltar = null;
   const l = (_liqDatos.liqList || []).find(x => x.id === id);
   if (!l) return;
   const saldoEl = $id('liq-saldo-txt');
   if (saldoEl) saldoEl.textContent = 'Liq. N°' + (l.numero||'') + ' — Saldo: $' +
     parseFloat(l.saldo||0).toFixed(2) + '   (Total $' + parseFloat(l.total||0).toFixed(2) + ')';
-  // Marcar las OT de esta liquidación en el treeview
   _liqDatos.filtroLiq = id;
-  // v4.20 · L5: suma de las OT de la liquidación contra su subtotal (solo para ver; la liquidación no se modifica)
-  const va = $id('liq-valida');
-  if (va) {
-    const susOt = (_liqDatos.ots || []).filter(o => o.id_liquidacion === id);
-    const suma = Math.round(susOt.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0) * 100) / 100;
-    const sub = Math.round(parseFloat(l.subtotal != null ? l.subtotal : (parseFloat(l.total || 0) / (1 + (parseFloat(l.iva_pct || 15) / 100)))) * 100) / 100;
-    const dif = Math.round((suma - sub) * 100) / 100;
-    va.innerHTML = 'Liq. N°' + ESC(l.numero || '') + ': ' + susOt.length + ' OT · suma de sus OT <b>$' + suma.toFixed(2) + '</b> · subtotal de la liquidación <b>$' + sub.toFixed(2) + '</b> · '
-      + (Math.abs(dif) < 0.005 ? '<b style="color:#117A65">✔ cuadra</b>' : '<b style="color:#C0392B">⚠ diferencia $' + dif.toFixed(2) + '</b>');
-  }
+  _liqValidaLiq(l);
   const rot = $id('liq-rotulo');
   if (rot) rot.textContent = 'OT de la liquidación N°' + (l.numero||'');
   _liqPintarOTs();
@@ -1191,6 +1187,47 @@ window._liqSelLiq = function(id) {
       `<tr><td>${ESC(p.fecha||'')}</td><td>${ESC(p.forma||'')}</td><td>$${parseFloat(p.valor||0).toFixed(2)}</td></tr>`
     ).join('') || '<tr><td colspan="3" style="color:#888;padding:6px">Sin abonos registrados</td></tr>';
   }
+};
+
+// v4.28 · suma de las OT de la liquidación contra su subtotal, con acceso a las OT que explican la diferencia
+function _liqValidaLiq(l) {
+  const va = $id('liq-valida'); if (!va) return;
+  const susOt = (_liqDatos.ots || []).filter(o => o.id_liquidacion === l.id);
+  const suma = Math.round(susOt.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0) * 100) / 100;
+  const sub = Math.round(parseFloat(l.subtotal != null ? l.subtotal : (parseFloat(l.total || 0) / (1 + (parseFloat(l.iva_pct || 15) / 100)))) * 100) / 100;
+  const dif = Math.round((suma - sub) * 100) / 100;
+  const d = String(l.fecha_desde || '').slice(0, 10), h = String(l.fecha_hasta || '').slice(0, 10);
+  const enRango = (_liqDatos.ots || []).filter(o => { const f = String(o.fecha || '').slice(0, 10); return d && h && f >= d && f <= h; });
+  const sinLiq = enRango.filter(o => !o.id_liquidacion), enOtra = enRango.filter(o => o.id_liquidacion && o.id_liquidacion !== l.id);
+  const fuera = susOt.filter(o => { const f = String(o.fecha || '').slice(0, 10); return d && h && (f < d || f > h); });
+  const ok = Math.abs(dif) < 0.005;
+  va.innerHTML = 'Liq. N°' + ESC(l.numero || '') + ': ' + susOt.length + ' OT · suma de sus OT <b>$' + suma.toFixed(2) + '</b> · subtotal de la liquidación <b>$' + sub.toFixed(2) + '</b> · '
+    + (ok ? '<b style="color:#117A65">✔ cuadra</b>' : '<b style="color:#C0392B">⚠ diferencia $' + dif.toFixed(2) + '</b>')
+    + ((!ok || sinLiq.length || enOtra.length || fuera.length) ? '<div style="margin-top:4px;font-size:11px">'
+      + (sinLiq.length ? '• ' + sinLiq.length + ' OT del periodo sin liquidar ($' + sinLiq.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0).toFixed(2) + ')<br>' : '')
+      + (enOtra.length ? '• ' + enOtra.length + ' OT del periodo en otra liquidación<br>' : '')
+      + (fuera.length ? '• ' + fuera.length + ' OT de esta liquidación con fecha fuera del periodo<br>' : '')
+      + '<button class="btn-web sec" style="font-size:11px;margin-top:4px" onclick="_liqRevisarDif(\'' + l.id + '\')">🔍 Revisar OT de la semana ' + ESC(d.slice(5)) + ' – ' + ESC(h.slice(5)) + '</button></div>' : '');
+}
+window._liqRevisarDif = function(id) {
+  const l = (_liqDatos.liqList || []).find(x => x.id === id); if (!l) return;
+  const d = String(l.fecha_desde || '').slice(0, 10), h = String(l.fecha_hasta || '').slice(0, 10);
+  const res = {};
+  (_liqDatos.ots || []).forEach(o => {
+    const f = String(o.fecha || '').slice(0, 10), en = f >= d && f <= h;
+    if (en && !o.id_liquidacion) res[o.id] = 'del periodo, sin liquidar';
+    else if (en && o.id_liquidacion !== l.id) res[o.id] = 'del periodo, en la liq. N°' + (((_liqDatos.liqList || []).find(x => x.id === o.id_liquidacion) || {}).numero || '?');
+    else if (!en && o.id_liquidacion === l.id) res[o.id] = 'de esta liquidación, fecha fuera del periodo';
+    if (_liqConflicto(o) && (en || o.id_liquidacion === l.id)) res[o.id] = (res[o.id] ? res[o.id] + ' · ' : '') + 'valor del sistema cambió después del ajuste';
+  });
+  _liqDatos.filtroLiq = null; _liqDatos.resaltar = res;
+  _liqDatos.periodo = { desde: d < h ? d : h, hasta: h };
+  // también las OT de la liquidación con fecha fuera del periodo
+  const fuera = (_liqDatos.ots || []).filter(o => o.id_liquidacion === l.id && res[o.id]);
+  if (fuera.length) { const fs = fuera.map(o => String(o.fecha || '').slice(0, 10)).concat([d, h]).sort(); _liqDatos.periodo = { desde: fs[0], hasta: fs[fs.length - 1] }; }
+  const rot = $id('liq-rotulo');
+  if (rot) rot.textContent = 'Revisión liq. N°' + (l.numero || '') + ' · OT del ' + _liqDatos.periodo.desde + ' al ' + _liqDatos.periodo.hasta + ' · ⚠ en rojo las que explican la diferencia (' + Object.keys(res).length + ')';
+  _liqPintarOTs();
 };
 
 // ── Generar liquidación ──────────────────────────────────────────────
@@ -2166,7 +2203,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.27</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.28</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
