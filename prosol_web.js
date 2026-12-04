@@ -719,7 +719,7 @@ function _liqRender() {
           <option value="RANGO">Rango libre</option>
         </select>
         <label style="font-size:13px;font-weight:600">Desde:</label>
-        <input id="liq-desde" type="date" class="inp-web" value="${lunes}" style="width:150px">
+        <input id="liq-desde" type="date" class="inp-web" value="${lunes}" style="width:150px" onchange="_liqOnDesde()">
         <label style="font-size:13px;font-weight:600" id="liq-lbl-hasta">Hasta:</label>
         <input id="liq-hasta" type="date" class="inp-web" value="${domingo}" style="width:150px" readonly>
         <button class="btn-web prim" onclick="_liqBuscar()">🔍 Buscar OT del periodo</button>
@@ -729,6 +729,7 @@ function _liqRender() {
       <!-- v4.20 · L2: acciones arriba, debajo de los filtros -->
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" id="liq-acciones">
         <button class="btn-web" style="background:#1F618D;color:#fff" onclick="_liqCerrarSemana()" title="Cierra la semana elegida en «Desde» y la deja en revisión">🔒 Cerrar semana</button>
+        <button class="btn-web" style="background:#6C3483;color:#fff" onclick="_liqEnRevision()" id="liq-btn-rev">📋 Revisión y aprobación</button>
         <button class="btn-web" style="background:#B9770E;color:#fff" onclick="_liqEditarOT()">✏️ Editar OT</button>
         <button class="btn-web prim" onclick="_liqGenerar()">🧮 Generar liquidación</button>
         <button class="btn-web" style="background:#117A65;color:#fff" onclick="_liqPagarDirecto()">💵 Pagar / Liquidar</button>
@@ -737,7 +738,7 @@ function _liqRender() {
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 380px;gap:12px">
+    <div class="liq-grid">
       <!-- Panel izquierdo: OT -->
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -754,7 +755,7 @@ function _liqRender() {
             <tbody id="liq-tbody-ot"></tbody>
           </table>
         </div>
-        <div style="display:flex;gap:16px;padding:8px 4px;font-weight:700;font-size:13px">
+        <div style="display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 4px;font-weight:700;font-size:13px">
           <span id="liq-sub">Subtotal: $0.00</span>
           <span id="liq-iva">IVA: $0.00</span>
           <span id="liq-tot" style="color:var(--naranja);margin-left:auto">TOTAL: $0.00</span>
@@ -762,7 +763,7 @@ function _liqRender() {
       </div>
 
       <!-- Panel derecho: liquidaciones + abonos -->
-      <div style="border:1px solid var(--linea);border-radius:8px;padding:12px">
+      <div id="liq-der" style="border:1px solid var(--linea);border-radius:8px;padding:12px;min-width:0">
         <div style="font-weight:700;font-size:13px;margin-bottom:6px">Liquidaciones registradas</div>
         <div style="overflow-y:auto;max-height:200px">
           <table class="tbl-web" style="width:100%;font-size:12px">
@@ -888,7 +889,8 @@ window._liqOnModo = function() {
 
 // ── Buscar OT del periodo ────────────────────────────────────────────
 window._liqBuscar = function() {
-  const desde = $id('liq-desde')?.value;
+  let desde = $id('liq-desde')?.value;
+  if (desde && ($id('liq-modo')?.value || 'SEMANA') === 'SEMANA') { desde = _liqLunes(desde); $id('liq-desde').value = desde; }   // v4.31: la semana completa, de lunes a domingo
   const modo  = $id('liq-modo')?.value;
   let hasta   = $id('liq-hasta')?.value;
   if (!desde) return;
@@ -898,9 +900,9 @@ window._liqBuscar = function() {
   }
   // v4.28: la lista queda filtrada al periodo (pendientes y liquidadas) y se marcan las pendientes; se quita el filtro de liquidación
   _liqDatos.filtroLiq = null; _liqDatos.selLiq = null; _liqDatos.periodo = { desde, hasta }; _liqDatos.resaltar = null;
-  _liqDatos.ots.forEach(o => {
+  _liqDatos.ots.forEach(o => {   // v4.31: quedan marcadas exactamente las pendientes del periodo (como el escritorio)
     const en = o.fecha && String(o.fecha).slice(0, 10) >= desde && String(o.fecha).slice(0, 10) <= hasta;
-    if (en && !o.id_liquidacion) o._marcada = true;
+    o._marcada = !!(en && !o.id_liquidacion);
   });
   const n = _liqDatos.ots.filter(o => o.fecha && String(o.fecha).slice(0, 10) >= desde && String(o.fecha).slice(0, 10) <= hasta);
   const rot = $id('liq-rotulo');
@@ -908,6 +910,36 @@ window._liqBuscar = function() {
   const va = $id('liq-valida'); if (va) va.innerHTML = '';
   _liqPintarOTs();
   _liqRecalcular();
+};
+
+window._liqOnDesde = function() {   // v4.31: en modo Semana, elegir la fecha ya trae la semana
+  if (($id('liq-modo')?.value || 'SEMANA') === 'SEMANA') _liqBuscar();
+};
+
+// v4.31 · ventana de revisión y aprobación: liquidaciones EN REVISIÓN / APROBADAS / con saldo
+window._liqEnRevision = function() {
+  const ls = (_liqDatos.liqList || []).filter(l => ['EN_REVISION', 'APROBADA', 'PARCIAL'].includes(l.estado))
+    .sort((a, b) => parseInt(b.numero || '0') - parseInt(a.numero || '0'));
+  const d = $id('liq-desde')?.value || _hoyLocal(), ld = _liqLunes(d), ldom = _liqDomingo(d);
+  const pend = (_liqDatos.ots || []).filter(o => !o.id_liquidacion && String(o.fecha || '').slice(0, 10) >= ld && String(o.fecha || '').slice(0, 10) <= ldom);
+  const sp = Math.round(pend.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0) * 100) / 100;
+  const EST = { EN_REVISION: ['EN REVISIÓN', '#B9770E'], APROBADA: ['APROBADA', '#1F618D'], PARCIAL: ['PAGO PARCIAL', '#922B21'] };
+  const filas = ls.map(l => '<tr><td>' + ESC(l.numero || '') + '</td><td>' + ESC(String(l.fecha_desde || '').slice(0, 10)) + ' al ' + ESC(String(l.fecha_hasta || '').slice(0, 10)) + '</td>'
+    + '<td style="text-align:right">$' + parseFloat(l.subtotal || 0).toFixed(2) + '</td><td style="text-align:right">$' + parseFloat(l.total || 0).toFixed(2) + '</td>'
+    + '<td style="color:' + EST[l.estado][1] + ';font-weight:700">' + EST[l.estado][0] + '</td>'
+    + '<td><button class="btn-web prim" style="font-size:12px" onclick="_liqAbrirRevision(\'' + l.id + '\')">📋 Abrir</button></td></tr>').join('');
+  const cab = '<div style="background:#F8F9FA;border:1px solid var(--linea);border-radius:8px;padding:10px;margin-bottom:10px;font-size:13px">'
+    + 'Semana del <b>' + ld + '</b> al <b>' + ldom + '</b> sin cerrar: <b>' + pend.length + ' OT · subtotal $' + sp.toFixed(2) + ' · IVA $' + (Math.round(sp * 15) / 100).toFixed(2) + ' · total $' + (sp + Math.round(sp * 15) / 100).toFixed(2) + '</b>'
+    + (pend.length ? '<div style="margin-top:8px"><button class="btn-web" style="background:#1F618D;color:#fff" onclick="PROSOL_WEB.cerrarModal();_liqCerrarSemana()">🔒 Cerrar esta semana y pasarla a revisión</button></div>' : '') + '</div>';
+  modal('<h3 style="margin:0 0 10px">📋 Liquidaciones en revisión y aprobación</h3>' + cab + (filas
+    ? '<table class="tbl-web" style="width:100%;font-size:12px"><thead><tr><th>N°</th><th>Periodo</th><th>Subtotal</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>' + filas + '</tbody></table>'
+    : '<p style="color:#566573">No hay liquidaciones en revisión ni aprobadas pendientes de pago.</p>')
+    + '<div style="text-align:right;margin-top:10px"><button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cerrar</button></div>');
+};
+window._liqAbrirRevision = function(id) {
+  PROSOL_WEB.cerrarModal(); _liqSelLiq(id);
+  const p = $id('liq-panel-ot'); if (p && p.scrollIntoView) p.scrollIntoView({ block: 'start' });
+  _liqDetalle(id);
 };
 
 window._liqVerPendientes = function() {

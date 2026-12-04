@@ -606,6 +606,8 @@ tr.ru-arr{opacity:.4} tr.ru-sobre td{border-top:3px solid #F5A623}
 .ru-edmsg{font-size:13px;color:#C0392B;font-weight:700;margin:2px 0 6px;min-height:0}
 .ru-pin-ed span{cursor:move;box-shadow:0 0 0 3px #1C2733,0 0 0 6px rgba(28,39,51,.25)}
 /* v4.20 · L1 Liquidación: lista de OT en ventana con desplazamiento y encabezado fijo */
+.liq-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:12px}
+@media(max-width:1180px){.liq-grid{grid-template-columns:minmax(0,1fr)}}
 .liq-panel{overflow:auto;height:calc(100vh - 420px);min-height:320px;border:1px solid var(--linea);border-radius:8px;background:#fff;cursor:grab}
 .liq-panel.liq-paneo{cursor:grabbing;user-select:none}
 .liq-panel thead th{position:sticky;top:0;z-index:2}
