@@ -106,7 +106,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.33</strong>
+        <strong>Versión PROSOL v4.34</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -216,7 +216,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.33';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.34';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -938,8 +938,7 @@ window._liqEnRevision = function() {
 };
 window._liqAbrirRevision = function(id) {
   PROSOL_WEB.cerrarModal(); _liqSelLiq(id);
-  const p = $id('liq-panel-ot'); if (p && p.scrollIntoView) p.scrollIntoView({ block: 'start' });
-  _liqDetalle(id);
+  _liqRevisar(id);   // v4.34 R3: abre la revisión guiada
 };
 
 window._liqVerPendientes = function() {
@@ -998,7 +997,7 @@ function _liqPintarOTs(soloPend) {
   tbody.innerHTML = rows.map(o => {
     const pend = !o.id_liquidacion;
     const marc = o._marcada;
-    const incl = pend ? (marc ? '☑' : '☐') : (marc ? '🔓☑' : '🔒☐');
+    const incl = pend ? (marc ? '☑' : '☐') : (marc ? '🔓☑' : '🔒');   // v4.34 R5: liquidada = solo candado
     const bgColor = pend ? '' : (liqColorMap[o.id_liquidacion] || '#F0F0F0');
     const liqNum = pend ? '' : ((_liqDatos.liqList||[]).find(l=>l.id===o.id_liquidacion)||{}).numero||'';
     const liqTxt = pend ? '<span style="color:#888;font-size:11px">PENDIENTE</span>'
@@ -1030,7 +1029,7 @@ window._liqToggle = function(id, pend) {
   const tb = $id('liq-tbody-ot'), tr = tb && tb.querySelector('tr[data-id="' + id + '"]');
   if (!tr) { _liqPintarOTs(); return; }
   const pe = !o.id_liquidacion, marc = o._marcada;
-  tr.cells[0].textContent = pe ? (marc ? '☑' : '☐') : (marc ? '🔓☑' : '🔒☐');
+  tr.cells[0].textContent = pe ? (marc ? '☑' : '☐') : (marc ? '🔓☑' : '🔒');
   if (prev && prev !== id) { const tp = tb.querySelector('tr[data-id="' + prev + '"]'); if (tp) { tp.style.outline = ''; } }
   tr.style.outline = '2px solid #B9770E'; tr.style.outlineOffset = '-2px';
   _liqRecalcular();
@@ -1041,7 +1040,7 @@ function _liqOTaEditar() {
   const marc = _liqDatos.ots.filter(o => o._marcada);
   let o = _liqDatos.ots.find(x => x.id === _liqDatos.ultima && x._marcada) || (marc.length === 1 ? marc[0] : null);
   if (!o) { toast(marc.length ? '✏️ Marque solo la OT que desea editar (o use doble clic en su valor)' : '✏️ Marque la OT que desea editar (clic en su fila)'); return null; }
-  if (o.id_liquidacion) { const n = ((_liqDatos.liqList||[]).find(l => l.id === o.id_liquidacion) || {}).numero || ''; toast('🔒 La OT ' + (o.numero_ot||'') + ' ya está liquidada (N°' + n + '): no se modifica'); return null; }
+  if (o.id_liquidacion && !_liqEnRevisionDe(o)) { const n = ((_liqDatos.liqList||[]).find(l => l.id === o.id_liquidacion) || {}).numero || ''; toast('🔒 La OT ' + (o.numero_ot||'') + ' ya está liquidada (N°' + n + '): no se modifica'); return null; }
   return o;
 }
 // ── v4.27 · editar la línea de la OT (datos, valor por actividad y valor general) con motivo: todo por funciones de la nube ──
@@ -1072,7 +1071,7 @@ async function _liqRecargarOT(id) {
 window._liqEditarOT = async function(idForzado) {
   let o = idForzado ? _liqDatos.ots.find(x => x.id === idForzado) : _liqOTaEditar();
   if (!o) return;
-  if (o.id_liquidacion) { toast('🔒 OT liquidada: no se modifica'); return; }
+  if (o.id_liquidacion && !_liqEnRevisionDe(o)) { toast('🔒 OT liquidada: no se modifica'); return; }
   modal('<p>⏳ Cargando OT ' + ESC(o.numero_ot || '') + '…</p>');
   let acts = [], tecs = [], combos = [];
   try {
@@ -1143,6 +1142,7 @@ window._liqEditarOT = async function(idForzado) {
       await _liqRecargarOT(o.id);
       _liqDatos.ultima = o.id; cerrarModal(); _liqPintarOTs();
       toast('✅ OT ' + (o.numero_ot || '') + ' guardada · a pagar $' + parseFloat(o.valor_total || 0).toFixed(2));
+      if (_liqDatos._guia) _liqRevisar(_liqDatos._guia.liq, o.id);
     } catch (e) { btn.disabled = false; btn.textContent = '💾 Guardar cambios'; err('❌ ' + e.message); }
   };
   $id('liq-ed-ok').onclick = ok;
@@ -1159,6 +1159,7 @@ window._liqResolver = async function(id, accion) {
     await API.rpc('ot_resolver_valor', { p_orden: id, p_accion: accion, p_motivo: mot.trim(), p_origen: 'WEB' });
     await _liqRecargarOT(id); cerrarModal(); _liqPintarOTs();
     toast('✅ OT ' + (o.numero_ot || '') + ': a pagar $' + parseFloat(o.valor_total || 0).toFixed(2));
+    if (_liqDatos._guia) _liqRevisar(_liqDatos._guia.liq, id);
   } catch (e) { toast('❌ ' + e.message); }
 };
 window._liqEditarCelda = function(ev, id) {
@@ -1186,6 +1187,14 @@ function _liqPanear(el) {
 
 function _liqRecalcular() {
   const marcadasPend = _liqDatos.ots.filter(o => o._marcada && !o.id_liquidacion);
+  const lv = _liqDatos.filtroLiq && !marcadasPend.length ? (_liqDatos.liqList || []).find(x => x.id === _liqDatos.filtroLiq) : null;
+  if (lv) {   // v4.34 R4: viendo una liquidación, la barra muestra sus totales
+    const t = _liqTotalesLiq(lv);
+    if ($id('liq-sub')) $id('liq-sub').textContent = 'Liq. N°' + (lv.numero || '') + ' · Subtotal: $' + t.sub.toFixed(2);
+    if ($id('liq-iva')) $id('liq-iva').textContent = 'IVA (15%): $' + t.iva.toFixed(2) + ' · Saldo: $' + parseFloat(lv.saldo || 0).toFixed(2) + (lv.estado === 'EN_REVISION' ? ' · revisadas ' + t.rev + ' de ' + t.n : '');
+    if ($id('liq-tot')) $id('liq-tot').textContent = 'TOTAL: $' + (t.sub + t.iva).toFixed(2);
+    return;
+  }
   const sub = marcadasPend.reduce((s,o) => s + parseFloat(o.valor_total||0), 0);
   const iva = Math.round(sub * 0.15 * 100) / 100;
   if ($id('liq-sub')) $id('liq-sub').textContent = 'Subtotal: $' + sub.toFixed(2);
@@ -1281,7 +1290,11 @@ function _liqSoloRango() {   // P8
   return false;
 }
 async function _liqRecargar(selId) {
+  const prev = { modo: $id('liq-modo')?.value, desde: $id('liq-desde')?.value, hasta: $id('liq-hasta')?.value };   // v4.34: conserva el periodo elegido
   await VIEWS.liquidacion();
+  if (prev.modo && $id('liq-modo')) { $id('liq-modo').value = prev.modo; try { _liqOnModo(); } catch (e) {} }
+  if (prev.desde && $id('liq-desde')) $id('liq-desde').value = prev.desde;
+  if (prev.hasta && $id('liq-hasta')) $id('liq-hasta').value = prev.hasta;
   if (selId && (_liqDatos.liqList || []).some(x => x.id === selId)) _liqSelLiq(selId);
 }
 window._liqCerrarSemana = async function() {   // P1
@@ -1325,6 +1338,7 @@ function _liqAccionesLiq(l) {
   const est = { EN_REVISION: '<b style="color:#B9770E">EN REVISIÓN</b> · revisadas ' + (dec + ret.length) + ' de ' + (ots.length + ret.length) + (ret.length ? ' · ' + ret.length + ' retenida(s)' : ''),
                 APROBADA: '<b style="color:#1F618D">APROBADA</b> por ' + ESC(l.aprobado_por || '') + ' · lista para pago', PARCIAL: '<b>PAGO PARCIAL</b>', PAGADA: '<b style="color:#117A65">PAGADA</b>' }[l.estado] || ESC(l.estado || '');
   c.innerHTML = '<div style="font-size:12px;margin-bottom:4px">' + est + (l.tipo ? ' · ' + ESC(l.tipo === 'PARCIAL' ? 'liquidación parcial' : 'semana completa') : '') + '</div>'
+    + (['EN_REVISION', 'APROBADA', 'PARCIAL'].includes(l.estado) && l.cerrado_en ? '<button class="btn-web" style="font-size:12px;background:#6C3483;color:#fff;margin:0 6px 6px 0" onclick="_liqRevisar(\'' + l.id + '\')">' + (l.estado === 'EN_REVISION' ? '🔎 Revisar OT una por una' : '💵 Pagar la liquidación') + '</button>' : '')
     + '<button class="btn-web prim" style="font-size:12px" onclick="_liqDetalle(\'' + l.id + '\')">📋 Ver detalle de la liquidación</button>';
 }
 async function _liqTareas(ids) {
@@ -1466,6 +1480,7 @@ window._liqVerOriginal = function(id) {
 // ── Generar liquidación ──────────────────────────────────────────────
 window._liqGenerar = async function() {
   const marcadas = _liqDatos.ots.filter(o => o._marcada && !o.id_liquidacion);
+  if (!marcadas.length && _liqSemanaCerrada()) return;
   if (!marcadas.length) { toast('⚠ Marca al menos una OT pendiente'); return; }
   if (_liqSoloRango()) return;
   if (_liqBloqueoConflicto(marcadas)) return;
@@ -1497,20 +1512,148 @@ window._liqGenerar = async function() {
 };
 
 // v4.32: «Pagar / Liquidar» sin OT pendientes marcadas sobre una liquidación de cierre de semana → su propio flujo
+// ══ v4.34 · R1–R5: revisión guiada OT por OT → resumen → aprobar → pagar (igual en el escritorio) ══
+function _liqEnRevisionDe(o) {
+  const l = (_liqDatos.liqList || []).find(x => x.id === o.id_liquidacion);
+  return !!(l && l.estado === 'EN_REVISION');
+}
+function _liqGuiaOTs(id) {
+  const ord = (a, b) => String(a.fecha || '').slice(0, 10).localeCompare(String(b.fecha || '').slice(0, 10)) || (_liqNumOT(a) - _liqNumOT(b));
+  return _liqDatos.ots.filter(o => o.id_liquidacion === id || (!o.id_liquidacion && o.liq_retenida_de === id)).sort(ord);
+}
+function _liqRevisada(o, id) { return (o.id_liquidacion === id && o.liq_decision === 'PAGAR') || (!o.id_liquidacion && o.liq_retenida_de === id && o.liq_decision === 'RETENER'); }
+function _liqTotalesLiq(l) {
+  const ots = _liqDatos.ots.filter(o => o.id_liquidacion === l.id), ret = _liqDatos.ots.filter(o => !o.id_liquidacion && o.liq_retenida_de === l.id);
+  const sub = Math.round(ots.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0) * 100) / 100, iva = Math.round(sub * 15) / 100;
+  return { ots, ret, sub, iva, n: ots.length + ret.length, rev: ots.filter(o => o.liq_decision === 'PAGAR').length + ret.length };
+}
+function _liqSemanaCerrada() {   // R5
+  const f = $id('liq-desde')?.value || _hoyLocal(), d = _liqLunes(f);
+  const l = (_liqDatos.liqList || []).find(x => x.cerrado_en && String(x.fecha_desde || '').slice(0, 10) === d);
+  if (!l) return false;
+  modal('<h3 style="margin:0 0 10px">🧮 Generar liquidación</h3><p>La semana del <b>' + ESC(d) + '</b> al <b>' + ESC(_liqDomingo(f)) + '</b> ya está cerrada en la liquidación <b>N°' + ESC(l.numero || '')
+    + '</b> (' + ESC(l.estado === 'EN_REVISION' ? 'EN REVISIÓN' : (l.estado || '')) + ' · $' + parseFloat(l.total || 0).toFixed(2) + ').</p><p>No se genera otra: continúa con su revisión, aprobación y pago.</p>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn-web" style="background:#6C3483;color:#fff" onclick="_liqAbrirRevision(\'' + l.id + '\')">🔎 Abrir la liquidación N°' + ESC(l.numero || '') + '</button>'
+    + '<button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cerrar</button></div>');
+  return true;
+}
+window._liqRevisar = async function(idLiq, idOT) {   // R1 + R3
+  const l = (_liqDatos.liqList || []).find(x => x.id === idLiq); if (!l) return;
+  if (_liqDatos.selLiq !== idLiq) _liqSelLiq(idLiq);
+  _liqDatos._guia = { liq: idLiq };
+  if (l.estado !== 'EN_REVISION') return _liqGuiaFinal(idLiq);
+  const lista = _liqGuiaOTs(idLiq);
+  if (!lista.length) return _liqGuiaFinal(idLiq);
+  let o = idOT ? lista.find(x => x.id === idOT) : lista.find(x => !_liqRevisada(x, idLiq));
+  if (!o) return _liqGuiaFinal(idLiq);
+  const i = lista.indexOf(o), t = _liqTotalesLiq(l);
+  modal('<p>⏳ Cargando OT ' + ESC(o.numero_ot || '') + '…</p>');
+  const acts = await API.select('ot_actividades', { id_orden: o.id, order: 'creado.asc' }).catch(() => []);
+  const m = v => v == null ? '—' : '$' + parseFloat(v).toFixed(2);
+  const ln = (k, v) => v ? `<tr><td style="color:#566573">${k}</td><td>${v}</td></tr>` : '';
+  const conf = o.id_liquidacion && _liqConflicto(o), rev = _liqRevisada(o, idLiq);
+  const estado = o.liq_decision === 'PAGAR' && o.id_liquidacion ? '<b style="color:#117A65">✅ Revisada: pago autorizado</b>'
+    : (o.liq_decision === 'RETENER' && !o.id_liquidacion ? '<b style="color:#B9770E">⏸ Retenida: ' + ESC(o.liq_motivo || '') + '</b>' : '<b style="color:#922B21">Sin revisar</b>');
+  const aj = (_liqDatos.ajustes || {})[o.id] || [];
+  modal(`<div><h3 style="margin:0 0 4px">🔎 Revisión de la liquidación N°${ESC(l.numero || '')} · OT ${i + 1} de ${lista.length}</h3>
+    <div style="font-size:12px;color:#566573;margin-bottom:4px">Revisadas ${t.rev} de ${t.n} · ${estado}</div>
+    <div style="height:6px;background:#E5E8EA;border-radius:3px;margin-bottom:8px"><div id="liq-guia-barra" style="height:6px;border-radius:3px;background:#117A65;width:${Math.round(t.rev * 100 / Math.max(t.n, 1))}%"></div></div>
+    <table class="tbl-web" style="width:100%;font-size:12px"><colgroup><col style="width:20%"><col style="width:80%"></colgroup><tbody>
+      ${ln('OT', '<b>' + ESC(o.numero_ot || '') + '</b> · ' + ESC(String(o.fecha || '').slice(0, 10)))}${ln('Cliente', ESC(o._cli || ''))}${ln('Serie / equipo', ESC((o.serie || '') + (o._modelo ? ' · ' + o._modelo : '')))}
+      ${ln('Tipo de OT', ESC(o.tipo_ot || ''))}${ln('Técnico', ESC(o.firma_realiza || ''))}${ln('Recibió', ESC(o.firma_recibe || ''))}
+      ${ln('Trabajo realizado', ESC(o.trabajo_realizado || ''))}${ln('Observaciones', ESC(String(o.observaciones || '').replace(/📍 \S+/g, '').slice(0, 400)))}
+    </tbody></table>
+    <div style="font-weight:700;font-size:12px;margin:8px 0 4px">Tareas y valores</div>
+    <table class="tbl-web" style="width:100%;font-size:11px"><colgroup><col style="width:56%"><col style="width:12%"><col style="width:8%"><col style="width:12%"><col style="width:12%"></colgroup><thead><tr><th>Actividad</th><th>Nivel</th><th>Cant.</th><th>Sistema</th><th>A pagar</th></tr></thead><tbody>
+      ${acts.map(a => `<tr><td>${ESC(a.descripcion || '')}</td><td>${ESC(a.nivel || '')}</td><td>${ESC(String(a.cantidad || 1))}</td><td>${m(a.valor_sistema)}</td><td>${m(a.valor)}${a.valor_manual ? ' ✏' : ''}</td></tr>`).join('') || '<tr><td colspan="5" style="color:#888">Sin actividades registradas</td></tr>'}
+    </tbody></table>
+    <div style="display:flex;gap:18px;justify-content:flex-end;flex-wrap:wrap;font-weight:700;margin:8px 0">Valor sistema: ${m(o.valor_sistema)} <span style="color:var(--naranja)">A pagar: ${m(o.valor_total)}${o.valor_ajustado ? ' ✏ ajustado' : ''}</span></div>
+    ${conf ? '<div style="background:#FDEDEC;border:1px solid #C0392B;border-radius:6px;padding:6px 8px;font-size:12px;color:#922B21;margin-bottom:6px">⚠ El valor del sistema cambió después del ajuste: use «✏ Corregir valor» antes de autorizar el pago.</div>' : ''}
+    ${aj.length ? '<details open><summary style="cursor:pointer;font-size:12px;font-weight:600">Ajustes registrados (' + aj.length + ')</summary>' + _liqAjustesHtml(o.id, 10) + '</details>' : ''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;margin-top:10px">
+      <span style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn-web sec" ${i ? '' : 'disabled'} onclick="_liqRevisar('${idLiq}','${i ? lista[i - 1].id : ''}')">◀ Anterior</button>
+        <button class="btn-web sec" ${i < lista.length - 1 ? '' : 'disabled'} onclick="_liqRevisar('${idLiq}','${i < lista.length - 1 ? lista[i + 1].id : ''}')">Siguiente ▶</button>
+        <button class="btn-web sec" onclick="_liqVerOriginal('${o.id}')">📄 OT original</button></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn-web" style="background:#117A65;color:#fff" id="liq-guia-pagar" ${conf ? 'disabled title="Resuelva el valor primero"' : ''} onclick="_liqGuiaDecidir('${o.id}','PAGAR')">✅ Correcta · Pagar</button>
+        <button class="btn-web" style="background:#B9770E;color:#fff" onclick="_liqGuiaDecidir('${o.id}','RETENER')">⏸ Retener</button>
+        <button class="btn-web" style="background:#1F618D;color:#fff" onclick="_liqEditarOT('${o.id}')">✏ Corregir valor</button>
+        <button class="btn-web sec" onclick="_liqGuiaCerrar()">Cerrar</button></span></div></div>`);
+  $id('_modal_box').classList.add('ancho');
+};
+window._liqGuiaCerrar = function() { _liqDatos._guia = null; cerrarModal(); _liqPintarOTs(); _liqPintarLiqs(); if (_liqDatos.selLiq) { const l = _liqSel(); if (l) { _liqValidaLiq(l); _liqAccionesLiq(l); } } };
+window._liqGuiaDecidir = async function(id, dec) {
+  const o = _liqDatos.ots.find(x => x.id === id); if (!o) return;
+  const idLiq = _liqDatos._guia ? _liqDatos._guia.liq : (o.id_liquidacion || o.liq_retenida_de);
+  let mot = null;
+  if (dec === 'RETENER') {
+    mot = prompt('OT ' + (o.numero_ot || '') + ': motivo de la retención (pasa a la semana siguiente):', o.liq_motivo || '');
+    if (mot == null) return;
+    if (!mot.trim()) { toast('⚠ Escriba el motivo'); return; }
+    mot = mot.trim();
+  }
+  try {
+    await API.rpc('liq_decidir', { p_orden: id, p_decision: dec, p_motivo: mot, p_origen: 'WEB' });
+    if (dec === 'PAGAR') { o.liq_decision = 'PAGAR'; o.liq_motivo = null; if (!o.id_liquidacion) { o.id_liquidacion = idLiq; o.liq_retenida_de = null; } }
+    else { o.liq_decision = 'RETENER'; o.liq_motivo = mot; o.liq_retenida_de = idLiq; o.id_liquidacion = null; }
+    _liqDatos.ultima = id;
+    const sig = _liqGuiaOTs(idLiq).find(x => !_liqRevisada(x, idLiq));
+    if (sig) _liqRevisar(idLiq, sig.id); else _liqGuiaFinal(idLiq);
+  } catch (e) { toast('❌ ' + e.message); }
+};
+window._liqGuiaFinal = function(idLiq) {   // R2: resumen → aprobar → pagar
+  const l = (_liqDatos.liqList || []).find(x => x.id === idLiq); if (!l) return;
+  _liqDatos._guia = { liq: idLiq };
+  const t = _liqTotalesLiq(l), falta = t.n - t.rev, tot = Math.round((t.sub + t.iva) * 100) / 100;
+  const filas = t.ots.map(o => `<tr${o.liq_decision === 'PAGAR' ? '' : ' style="color:#922B21"'} ondblclick="_liqRevisar('${idLiq}','${o.id}')"><td>${ESC(o.numero_ot || '')}</td><td>${ESC(String(o.fecha || '').slice(0, 10))}</td><td>${ESC(o._cli || '')}</td><td style="text-align:right">$${parseFloat(o.valor_total || 0).toFixed(2)}${o.valor_ajustado ? ' ✏' : ''}</td><td>${o.liq_decision === 'PAGAR' ? '✅' : 'Sin revisar'}</td></tr>`).join('');
+  const est = l.estado === 'EN_REVISION' ? 'EN REVISIÓN' : (l.estado || '');
+  let acc = '';
+  if (l.estado === 'EN_REVISION') acc = falta
+    ? '<div style="color:#922B21;font-weight:600">Faltan ' + falta + ' OT por revisar.</div><button class="btn-web" style="background:#6C3483;color:#fff" onclick="_liqRevisar(\'' + idLiq + '\')">🔎 Seguir revisando</button>'
+    : '<button class="btn-web" style="background:#117A65;color:#fff" id="liq-guia-aprobar" onclick="_liqGuiaAprobar(\'' + idLiq + '\')">✔ Aprobar liquidación ($' + tot.toFixed(2) + ')</button>';
+  else if (['APROBADA', 'PARCIAL'].includes(l.estado)) acc = '<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Saldo <b>$' + parseFloat(l.saldo || 0).toFixed(2) + '</b>'
+    + '<select id="liq-guia-forma" class="inp-web" style="width:150px"><option>TRANSFERENCIA</option><option>EFECTIVO</option><option>CHEQUE</option></select>'
+    + '<input id="liq-guia-val" class="inp-web" style="width:110px" placeholder="Valor abono">'
+    + '<button class="btn-web" style="background:#F5A623" onclick="_liqGuiaPagar(\'' + idLiq + '\', false)">💵 Registrar abono</button>'
+    + '<button class="btn-web" style="background:#117A65;color:#fff" id="liq-guia-pagartotal" onclick="_liqGuiaPagar(\'' + idLiq + '\', true)">✅ Pagar total $' + parseFloat(l.saldo || 0).toFixed(2) + '</button></span>';
+  else acc = '<b style="color:#117A65">✔ Liquidación PAGADA</b>';
+  modal(`<div><h3 style="margin:0 0 4px">📋 Liquidación N°${ESC(l.numero || '')} · ${ESC(String(l.fecha_desde || '').slice(0, 10))} al ${ESC(String(l.fecha_hasta || '').slice(0, 10))} · ${ESC(est)}</h3>
+    <div style="font-size:12px;color:#566573;margin-bottom:6px">${t.ots.length} OT a pagar · ${t.ret.length} retenida(s) · revisadas ${t.rev} de ${t.n}. Doble clic en una OT: volver a revisarla.</div>
+    <div style="max-height:44vh;overflow-y:auto"><table class="tbl-web" style="width:100%;font-size:12px"><thead><tr><th>OT</th><th>Fecha</th><th>Cliente</th><th style="text-align:right">A pagar</th><th>Revisión</th></tr></thead><tbody>${filas || '<tr><td colspan="5" style="color:#888">Sin OT para pagar</td></tr>'}</tbody></table>
+    ${t.ret.length ? '<div style="font-weight:700;font-size:12px;margin:8px 0 4px;color:#B9770E">⏸ Retenidas (pasan a la semana siguiente)</div><table class="tbl-web" style="width:100%;font-size:11px"><tbody>' + t.ret.map(o => `<tr ondblclick="_liqRevisar('${idLiq}','${o.id}')"><td>${ESC(o.numero_ot || '')}</td><td>${ESC(String(o.fecha || '').slice(0, 10))}</td><td>${ESC(o._cli || '')}</td><td>${ESC(o.liq_motivo || '')}</td><td style="text-align:right">$${parseFloat(o.valor_total || 0).toFixed(2)}</td></tr>`).join('') + '</tbody></table>' : ''}</div>
+    <div id="liq-guia-totales" style="display:flex;gap:18px;justify-content:flex-end;flex-wrap:wrap;font-weight:700;margin:8px 0">Subtotal: $${t.sub.toFixed(2)} <span>IVA (15%): $${t.iva.toFixed(2)}</span> <span style="color:var(--naranja)">TOTAL A PAGAR: $${tot.toFixed(2)}</span></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:center">${acc}
+      <span style="display:flex;gap:6px"><button class="btn-web sec" onclick="_liqImprimir('${idLiq}', true)">📄 PDF</button><button class="btn-web sec" onclick="_liqGuiaCerrar()">Cerrar</button></span></div></div>`);
+  $id('_modal_box').classList.add('ancho');
+};
+window._liqGuiaAprobar = async function(idLiq) {
+  const l = (_liqDatos.liqList || []).find(x => x.id === idLiq); if (!l) return;
+  const t = _liqTotalesLiq(l);
+  if (!confirm('¿Aprobar la liquidación N°' + l.numero + ' por $' + (t.sub + t.iva).toFixed(2) + '?\n\nRevisaste las ' + t.n + ' OT: queda lista para pago.')) return;
+  try { await API.rpc('liq_aprobar', { p_liq: idLiq, p_origen: 'WEB' }); toast('✅ Liquidación N°' + l.numero + ' aprobada: lista para pago'); await _liqRecargar(idLiq); _liqGuiaFinal(idLiq); }
+  catch (e) { toast('❌ ' + e.message); }
+};
+window._liqGuiaPagar = async function(idLiq, total) {
+  const l = (_liqDatos.liqList || []).find(x => x.id === idLiq); if (!l) return;
+  const forma = $id('liq-guia-forma')?.value || 'TRANSFERENCIA';
+  const val = total ? parseFloat(l.saldo || 0) : parseFloat(String($id('liq-guia-val')?.value || '0').replace(',', '.'));
+  if (!(val > 0)) { toast('⚠ Ingresa un valor mayor a 0'); return; }
+  if (!total && val > parseFloat(l.saldo || 0) + 0.005) { toast('⚠ El abono supera el saldo $' + parseFloat(l.saldo || 0).toFixed(2)); return; }
+  if (!confirm('¿' + (total ? 'Pagar el saldo total' : 'Registrar un abono de') + ' $' + val.toFixed(2) + ' de la liquidación N°' + l.numero + ' (' + forma + ')?')) return;
+  try {
+    await API.rpc('liq_abonar', { p_liq: idLiq, p_forma: forma, p_valor: Math.round(val * 100) / 100, p_fecha: _hoyLocal(), p_origen: 'WEB' });
+    toast('✅ ' + (total ? 'Pago total' : 'Abono') + ' de $' + val.toFixed(2) + ' registrado');
+    await _liqRecargar(idLiq); _liqGuiaFinal(idLiq);
+  } catch (e) { toast('❌ ' + e.message); }
+};
+
 window._liqPagarSemana = function() {
   const ab = (_liqDatos.liqList || []).filter(l => l.cerrado_en && ['EN_REVISION', 'APROBADA', 'PARCIAL'].includes(l.estado));
   if (!ab.length) return false;
   const l = ab.find(x => x.id === _liqDatos.selLiq) || ab.sort((a, b) => parseInt(b.numero || '0') - parseInt(a.numero || '0'))[0];
   if (_liqDatos.selLiq !== l.id) _liqSelLiq(l.id);
-  if (l.estado === 'EN_REVISION') {
-    const ots = (_liqDatos.ots || []).filter(o => o.id_liquidacion === l.id), falta = ots.filter(o => (o.liq_decision || '') !== 'PAGAR').length;
-    modal('<h3 style="margin:0 0 10px">💵 Pagar / Liquidar</h3><p>La liquidación <b>N°' + ESC(l.numero) + '</b> (' + ESC(String(l.fecha_desde || '').slice(0, 10)) + ' al ' + ESC(String(l.fecha_hasta || '').slice(0, 10))
-      + ' · $' + parseFloat(l.total || 0).toFixed(2) + ') está <b>EN REVISIÓN</b>.</p><p>Para pagarla:</p><ol><li>Marca ✅ Pagar o ⏸ Retener en cada OT (faltan <b>' + falta + '</b> de ' + ots.length + ').</li>'
-      + '<li>«📋 Ver detalle» › <b>Aprobar</b>.</li><li>Vuelve a «💵 Pagar / Liquidar» para registrar el pago.</li></ol>'
-      + '<div style="text-align:right"><button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cerrar</button></div>');
-    return true;
-  }
-  _liqAbonar(true);
+  _liqRevisar(l.id);   // v4.34 R3: revisión guiada (OT que falte → aprobar → pagar)
   return true;
 };
 
@@ -2453,7 +2596,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.33</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.34</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
