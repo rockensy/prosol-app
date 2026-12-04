@@ -105,7 +105,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.25</strong>
+        <strong>Versión PROSOL v4.27</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -215,7 +215,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.25';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.27';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -665,11 +665,10 @@ VIEWS.liquidacion = async () => {
     liqList.forEach(l => {
       (l._ots || []).forEach(o => { if (o.numero_ot) otNumToLiqId[String(o.numero_ot)] = l.id; });
     });
-    // Deduplicar OT por numero_ot (defensa: la nube puede tener duplicados
-    // hasta que se corra limpiar_duplicados_nube.py). Conservar la más completa.
+    // Deduplicar OT repetidas (defensa). v4.27: la clave es N° + fecha + serie: el mismo N° en otra fecha o equipo es otra OT.
     const _vistas = {};
     ots.forEach(o => {
-      const k = String(o.numero_ot || o.id);
+      const k = o.numero_ot ? [o.numero_ot, String(o.fecha || '').slice(0, 10), String(o.serie || '').trim().toUpperCase()].join('|') : String(o.id);
       const prev = _vistas[k];
       const score = (x) => (x.id_equipo?2:0)+(x.id_cliente?2:0)+(x.serie?1:0)+((x.estado&&x.estado!=='POR REVISAR')?1:0);
       if (!prev || score(o) > score(prev)) _vistas[k] = o;
@@ -684,6 +683,8 @@ VIEWS.liquidacion = async () => {
       id_liquidacion: o.id_liquidacion || otNumToLiqId[String(o.numero_ot)] || null
     }));
     _liqDatos.liqList = liqList;
+    _liqDatos.ajustes = {};
+    try { (await API.select('ot_ajustes_valor', { order: 'creado.desc' }).catch(() => [])).forEach(a => { (_liqDatos.ajustes[a.id_orden] = _liqDatos.ajustes[a.id_orden] || []).push(a); }); } catch (e) {}
     _liqDatos.filtroLiq = null;
     _liqDatos.selLiq = null;
     _liqRender();
@@ -730,7 +731,7 @@ function _liqRender() {
         <button class="btn-web prim" onclick="_liqGenerar()">🧮 Generar liquidación</button>
         <button class="btn-web" style="background:#117A65;color:#fff" onclick="_liqPagarDirecto()">💵 Pagar / Liquidar</button>
         <button class="btn-web sec" onclick="_liqRefrescar()">🔄 Refrescar</button>
-        <span style="font-size:11px;color:#566573;align-self:center">Clic en la fila: marcar · doble clic en el valor: editarlo</span>
+        <span style="font-size:11px;color:#566573;align-self:center">Clic en la fila: marcar · doble clic: editar la OT · ✏ ajustado · ⚠ el valor del sistema cambió después del ajuste (resolver antes de liquidar)</span>
       </div>
     </div>
 
@@ -746,7 +747,7 @@ function _liqRender() {
             <thead><tr>
               <th style="width:40px">Incl.</th>
               <th>N° OT</th><th>Fecha</th><th>Cliente</th>
-              <th>Serie</th><th>Valor</th><th>Liquidación</th>
+              <th>Serie</th><th title="Calculado desde los valores de Actividades">Valor sistema</th><th title="Valor que se liquida">A pagar</th><th>Liquidación</th>
             </tr></thead>
             <tbody id="liq-tbody-ot"></tbody>
           </table>
@@ -963,7 +964,8 @@ function _liqPintarOTs(soloPend) {
       <td>${ESC(o.fecha||'—')}</td>
       <td>${ESC(o._cli)}</td>
       <td>${ESC(o.serie||'—')}</td>
-      <td class="liq-val" ondblclick="_liqEditarCelda(event,'${o.id}')" title="${pend ? 'Doble clic para editar el valor' : 'OT liquidada: no se modifica'}">$${parseFloat(o.valor_total||0).toFixed(2)}${pend ? ' <span style="color:#B9770E">✎</span>' : ''}</td>
+      <td style="color:#566573">${o.valor_sistema == null ? '—' : '$' + parseFloat(o.valor_sistema).toFixed(2)}</td>
+      <td class="liq-val" ondblclick="_liqEditarCelda(event,'${o.id}')" title="${pend ? (_liqConflicto(o) ? 'El valor del sistema cambió después del ajuste: doble clic para resolver' : 'Doble clic para editar la OT') : 'OT liquidada: no se modifica'}">$${parseFloat(o.valor_total||0).toFixed(2)}${o.valor_ajustado ? ' <span style="color:#B9770E" title="Ajustado con motivo">✏</span>' : ''}${pend && _liqConflicto(o) ? ' <span style="color:#C0392B" title="El valor del sistema cambió después del ajuste">⚠</span>' : ''}</td>
       <td>${liqTxt}</td>
     </tr>`;
   }).join('');
@@ -994,53 +996,134 @@ function _liqOTaEditar() {
   if (o.id_liquidacion) { const n = ((_liqDatos.liqList||[]).find(l => l.id === o.id_liquidacion) || {}).numero || ''; toast('🔒 La OT ' + (o.numero_ot||'') + ' ya está liquidada (N°' + n + '): no se modifica'); return null; }
   return o;
 }
-window._liqEditarOT = function() {
-  const o = _liqOTaEditar(); if (!o) return;
-  const ro = (t, v) => `<label style="display:block;font-size:12px;color:#566573;margin-top:6px">${t}</label><input class="inp-web" value="${ESC(v||'')}" readonly style="background:#F4F6F7">`;
-  modal(`<h3>✏️ Editar OT ${ESC(o.numero_ot||'')}</h3>
-    <p style="font-size:12px;color:#566573;margin:0 0 6px">Los datos vienen de la OT cerrada por el técnico; aquí se edita el valor.</p>
-    ${ro('N° de OT', o.numero_ot)}${ro('Fecha', o.fecha)}${ro('Cliente', o._cli)}${ro('Serie del equipo', o.serie)}${ro('Tipo de OT', o.tipo_ot)}
-    <label style="display:block;font-size:13px;font-weight:700;margin-top:10px">Valor ($, sin IVA)</label>
-    <input id="liq-ed-val" class="inp-web" type="number" min="0" step="0.01" value="${parseFloat(o.valor_total||0).toFixed(2)}" style="font-size:16px;font-weight:700">
+// ── v4.27 · editar la línea de la OT (datos, valor por actividad y valor general) con motivo: todo por funciones de la nube ──
+function _liqConflicto(o) {
+  return !!(o && o.valor_ajustado && o.valor_sistema != null && o.valor_sistema_ref != null
+            && Math.abs(parseFloat(o.valor_sistema) - parseFloat(o.valor_sistema_ref)) >= 0.005);
+}
+const _LIQ_ACC = { AJUSTE: 'Ajuste', CAMBIO_DIRECTO: 'Cambio directo', MANTENER: 'Mantener ajuste', ACEPTAR_SISTEMA: 'Aceptar sistema',
+  VOLVER_SISTEMA: 'Volver al sistema', CUADRE_EXCEL: 'Cuadre Excel', CREADA_EXCEL: 'Creada desde Excel', DATOS: 'Datos de la línea' };
+function _liqAjustesHtml(id, max) {
+  const l = (_liqDatos.ajustes || {})[id] || [];
+  if (!l.length) return '<p style="font-size:12px;color:#888;margin:4px 0">Sin ajustes registrados.</p>';
+  const m = v => v == null ? '—' : '$' + parseFloat(v).toFixed(2);
+  return '<table class="tbl-web" style="width:100%;font-size:11px"><thead><tr><th>Fecha</th><th>Acción</th><th>Qué</th><th>Antes</th><th>Nuevo</th><th>Sistema</th><th>Motivo</th><th>Usuario</th></tr></thead><tbody>'
+    + l.slice(0, max || 50).map(a => `<tr${a.vigente ? ' style="font-weight:600"' : ''}><td>${ESC(String(a.creado || '').slice(0, 16).replace('T', ' '))}</td><td>${ESC(_LIQ_ACC[a.accion] || a.accion)}</td>`
+      + `<td>${ESC(a.alcance === 'ACTIVIDAD' ? (a.detalle || a.actividad || '') : a.alcance === 'DATOS' ? (a.detalle || '') : 'Valor general')}</td>`
+      + `<td>${a.alcance === 'DATOS' ? '' : m(a.valor_anterior)}</td><td>${a.alcance === 'DATOS' ? '' : m(a.valor_nuevo)}</td><td>${a.alcance === 'DATOS' ? '' : m(a.valor_sistema)}</td>`
+      + `<td>${ESC(a.motivo || '')}</td><td>${ESC(a.usuario || '')}</td></tr>`).join('') + '</tbody></table>';
+}
+async function _liqRecargarOT(id) {
+  const r = (await API.select('ordenes', { id }).catch(() => []))[0];
+  const o = _liqDatos.ots.find(x => x.id === id);
+  if (r && o) Object.assign(o, r, { _cli: r.cliente_nombre || o._cli });
+  const aj = await API.select('ot_ajustes_valor', { id_orden: id, order: 'creado.desc' }).catch(() => null);
+  if (aj) _liqDatos.ajustes[id] = aj;
+}
+window._liqEditarOT = async function(idForzado) {
+  let o = idForzado ? _liqDatos.ots.find(x => x.id === idForzado) : _liqOTaEditar();
+  if (!o) return;
+  if (o.id_liquidacion) { toast('🔒 OT liquidada: no se modifica'); return; }
+  modal('<p>⏳ Cargando OT ' + ESC(o.numero_ot || '') + '…</p>');
+  let acts = [], tecs = [], combos = [];
+  try {
+    [acts, tecs, combos] = await Promise.all([
+      API.select('ot_actividades', { id_orden: o.id, order: 'creado.asc' }).catch(() => []),
+      API.select('tecnicos').catch(() => []),
+      API.select('actividades', { tipo: 'COMBO' }).catch(() => [])
+    ]);
+  } catch (e) {}
+  const pagables = acts.filter(a => parseFloat(a.valor_sistema || 0) > 0 || parseFloat(a.valor || 0) > 0 || a.valor_manual || ['rubro', 'adicional'].includes(String(a.nivel || 'rubro')));
+  const conf = _liqConflicto(o);
+  const m = v => '$' + parseFloat(v || 0).toFixed(2);
+  const tiposSet = new Set(combos.filter(c => (c.estado || 'ACTIVO') !== 'ARCHIVADO').map(c => c.descripcion)); if (o.tipo_ot) tiposSet.add(o.tipo_ot);
+  const tecSet = new Set(tecs.filter(t => (t.estado || 'ACTIVO') !== 'INACTIVO').map(t => [t.nombres, t.apellidos].filter(Boolean).join(' ').trim()).filter(Boolean)); if (o.firma_realiza) tecSet.add(o.firma_realiza);
+  modal(`<h3>✏️ Editar OT ${ESC(o.numero_ot || '')}</h3>
+    <p style="font-size:12px;color:#566573;margin:0 0 6px">Cada cambio queda registrado con su motivo. El valor del sistema sale de los valores de Actividades; el valor a pagar es el que se liquida.</p>
+    ${conf ? `<div style="background:#FDEDEC;border:1px solid #E6B0AA;border-radius:6px;padding:8px;font-size:12px;margin-bottom:8px"><b>⚠ El valor del sistema cambió</b> de ${m(o.valor_sistema_ref)} a ${m(o.valor_sistema)} después del ajuste (a pagar ${m(o.valor_total)}). Resuelva antes de liquidar:
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn-web sec" onclick="_liqResolver('${o.id}','MANTENER')">Mantener ${m(o.valor_total)}</button>
+        <button class="btn-web sec" onclick="_liqResolver('${o.id}','ACEPTAR_SISTEMA')">Aceptar sistema ${m(o.valor_sistema)}</button></div></div>` : ''}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label style="font-size:12px">N° de OT<input class="inp-web" value="${ESC(o.numero_ot || '')}" readonly style="background:#F4F6F7"></label>
+      <label style="font-size:12px">Fecha<input id="liq-ed-fecha" class="inp-web" type="date" value="${ESC(String(o.fecha || '').slice(0, 10))}"></label>
+      <label style="font-size:12px">Serie del equipo<input id="liq-ed-serie" class="inp-web" value="${ESC(o.serie || '')}"></label>
+      <label style="font-size:12px">Cliente<input class="inp-web" value="${ESC(o._cli || '')}" readonly style="background:#F4F6F7" title="Sale del equipo de la serie"></label>
+      <label style="font-size:12px">Tipo de OT<select id="liq-ed-tipo" class="inp-web">${[...tiposSet].map(t => `<option${t === o.tipo_ot ? ' selected' : ''}>${ESC(t)}</option>`).join('')}</select></label>
+      <label style="font-size:12px">Técnico<select id="liq-ed-tec" class="inp-web">${[...tecSet].map(t => `<option${t === o.firma_realiza ? ' selected' : ''}>${ESC(t)}</option>`).join('')}</select></label>
+    </div>
+    <div style="font-weight:700;font-size:13px;margin:10px 0 4px">Valor por actividad</div>
+    <table class="tbl-web" style="width:100%;font-size:12px"><thead><tr><th>Actividad</th><th>Sistema</th><th>A pagar</th></tr></thead><tbody>
+      ${pagables.length ? pagables.map(a => `<tr><td>${ESC(a.descripcion || '')}${a.valor_manual ? ' <span style="color:#B9770E" title="Ajustada">✏</span>' : ''}</td><td>${m(a.valor_sistema)}</td>
+        <td><input class="inp-web liq-ed-act" data-id="${a.id}" data-orig="${parseFloat(a.valor || 0).toFixed(2)}" type="number" min="0" step="0.01" value="${parseFloat(a.valor || 0).toFixed(2)}" style="width:90px;padding:2px 4px"></td></tr>`).join('')
+        : '<tr><td colspan="3" style="color:#888">La OT no tiene actividades con valor.</td></tr>'}
+    </tbody></table>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;align-items:end">
+      <label style="font-size:12px">Valor sistema<input class="inp-web" value="${m(o.valor_sistema)}" readonly style="background:#F4F6F7"></label>
+      <label style="font-size:13px;font-weight:700">Valor general a pagar ($, sin IVA)<input id="liq-ed-val" class="inp-web" type="number" min="0" step="0.01" value="${parseFloat(o.valor_total || 0).toFixed(2)}" style="font-size:16px;font-weight:700"></label>
+    </div>
+    ${o.valor_ajustado && !conf ? `<button class="btn-web sec" style="margin-top:6px;font-size:12px" onclick="_liqResolver('${o.id}','VOLVER_SISTEMA')">↺ Volver al valor del sistema (${m(o.valor_sistema)})</button>` : ''}
+    <label style="display:block;font-size:13px;font-weight:700;margin-top:10px">Motivo del cambio (obligatorio)</label>
+    <input id="liq-ed-mot" class="inp-web" placeholder="Ej.: cuadre con el reporte, actividad no realizada, corrección de serie…">
     <p id="liq-ed-err" style="color:#C0392B;font-size:12px;margin:4px 0"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cancelar</button>
-    <button class="btn-web prim" id="liq-ed-ok">💾 Guardar valor</button></div>`);
-  const inp = $id('liq-ed-val'); inp.focus(); inp.select();
-  const ok = async () => { const r = await _liqGuardarValor(o.id, inp.value); if (r === true) cerrarModal(); else if (r) $id('liq-ed-err').textContent = r; };
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px"><button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cancelar</button>
+      <button class="btn-web prim" id="liq-ed-ok">💾 Guardar cambios</button></div>
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:12px;font-weight:600">Historial de ajustes</summary>${_liqAjustesHtml(o.id)}</details>`);
+  const err = t => { const e = $id('liq-ed-err'); if (e) e.textContent = t || ''; };
+  const ok = async () => {
+    const mot = ($id('liq-ed-mot').value || '').trim();
+    const cambios = {};
+    const f = $id('liq-ed-fecha').value, se = ($id('liq-ed-serie').value || '').trim(), ti = $id('liq-ed-tipo').value, te = $id('liq-ed-tec').value;
+    if (f && f !== String(o.fecha || '').slice(0, 10)) cambios.fecha = f;
+    if (se && se !== (o.serie || '')) cambios.serie = se;
+    if (ti && ti !== (o.tipo_ot || '')) cambios.tipo_ot = ti;
+    if (te && te !== (o.firma_realiza || '')) cambios.firma_realiza = te;
+    const actCamb = [...document.querySelectorAll('.liq-ed-act')].map(i => ({ id: i.dataset.id, v: Math.round(parseFloat(String(i.value).replace(',', '.')) * 100) / 100, o: parseFloat(i.dataset.orig) }))
+      .filter(x => isFinite(x.v) && Math.abs(x.v - x.o) >= 0.005);
+    if (actCamb.some(x => x.v < 0)) return err('Valor de actividad no válido');
+    const vg = Math.round(parseFloat(String($id('liq-ed-val').value).replace(',', '.')) * 100) / 100;
+    if (!isFinite(vg) || vg < 0) return err('Valor general no válido');
+    const generalCambia = Math.abs(vg - parseFloat(o.valor_total || 0)) >= 0.005;
+    if (!Object.keys(cambios).length && !actCamb.length && !generalCambia) return err('No hay cambios');
+    if (!mot) return err('Escriba el motivo del cambio');
+    const btn = $id('liq-ed-ok'); btn.disabled = true; btn.textContent = '⏳ Guardando…';
+    try {
+      if (Object.keys(cambios).length) await API.rpc('ot_editar_datos', { p_orden: o.id, p_cambios: cambios, p_motivo: mot, p_origen: 'WEB' });
+      for (const x of actCamb) await API.rpc('ot_ajustar_actividad', { p_act: x.id, p_valor: x.v, p_motivo: mot, p_origen: 'WEB' });
+      if (generalCambia) await API.rpc('ot_ajustar_valor', { p_orden: o.id, p_valor: vg, p_motivo: mot, p_origen: 'WEB' });
+      await _liqRecargarOT(o.id);
+      _liqDatos.ultima = o.id; cerrarModal(); _liqPintarOTs();
+      toast('✅ OT ' + (o.numero_ot || '') + ' guardada · a pagar $' + parseFloat(o.valor_total || 0).toFixed(2));
+    } catch (e) { btn.disabled = false; btn.textContent = '💾 Guardar cambios'; err('❌ ' + e.message); }
+  };
   $id('liq-ed-ok').onclick = ok;
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+  $id('liq-ed-mot').addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+};
+window._liqResolver = async function(id, accion) {
+  const o = _liqDatos.ots.find(x => x.id === id); if (!o) return;
+  const txt = { MANTENER: 'mantener el valor ajustado $' + parseFloat(o.valor_total || 0).toFixed(2), ACEPTAR_SISTEMA: 'aceptar el valor del sistema $' + parseFloat(o.valor_sistema || 0).toFixed(2),
+                VOLVER_SISTEMA: 'volver al valor del sistema $' + parseFloat(o.valor_sistema || 0).toFixed(2) + ' (se quitan los ajustes)' }[accion];
+  const mot = prompt('OT ' + (o.numero_ot || '') + ': ' + txt + '.\nMotivo (obligatorio):', '');
+  if (mot == null) return;
+  if (!mot.trim()) { toast('⚠ Escriba el motivo'); return; }
+  try {
+    await API.rpc('ot_resolver_valor', { p_orden: id, p_accion: accion, p_motivo: mot.trim(), p_origen: 'WEB' });
+    await _liqRecargarOT(id); cerrarModal(); _liqPintarOTs();
+    toast('✅ OT ' + (o.numero_ot || '') + ': a pagar $' + parseFloat(o.valor_total || 0).toFixed(2));
+  } catch (e) { toast('❌ ' + e.message); }
 };
 window._liqEditarCelda = function(ev, id) {
   ev.stopPropagation();
   const o = _liqDatos.ots.find(x => x.id === id); if (!o) return;
   if (o.id_liquidacion) { toast('🔒 OT liquidada: no se modifica'); return; }
-  const td = ev.currentTarget || ev.target.closest('td');
-  td.innerHTML = `<input type="number" min="0" step="0.01" class="inp-web liq-val-inp" value="${parseFloat(o.valor_total||0).toFixed(2)}" style="width:90px;padding:2px 4px">`;
-  const inp = td.querySelector('input'); inp.focus(); inp.select();
-  inp.onclick = e => e.stopPropagation();
-  let hecho = false;
-  inp.addEventListener('keydown', async e => {
-    if (e.key === 'Escape') { hecho = true; _liqPintarOTs(); }
-    if (e.key === 'Enter') { hecho = true; const r = await _liqGuardarValor(id, inp.value); if (r !== true) { toast('⚠ ' + r); } }
-  });
-  inp.addEventListener('blur', () => { if (!hecho) setTimeout(() => _liqPintarOTs(), 150); });
+  _liqDatos.ultima = id;
+  _liqEditarOT(id);
 };
-async function _liqGuardarValor(id, txt) {
-  const o = _liqDatos.ots.find(x => x.id === id); if (!o) return 'OT no encontrada';
-  if (o.id_liquidacion) return 'OT liquidada: no se modifica';
-  const v = Math.round(parseFloat(String(txt).replace(',', '.')) * 100) / 100;
-  if (!isFinite(v) || v < 0) return 'Valor no válido';
-  try {
-    const ahora = new Date().toISOString();
-    let quien = 'web'; try { const s = API.sesionNube && API.sesionNube(); quien = (s && s.usuario) || (window._prosolSesion || {}).usuario || 'web'; } catch (e) {}
-    // editado_web: el escritorio aplica el valor en la próxima sincronización (mismo camino que Órdenes web; nunca si está liquidada)
-    await API.update('ordenes', id, { valor_total: v, editado_web: ahora, editado_por: quien, actualizado: ahora, sync_origen: 'WEB' });
-    o.valor_total = v; o.editado_web = ahora;
-    _liqDatos.ultima = id;
-    toast('✅ OT ' + (o.numero_ot||'') + ': valor $' + v.toFixed(2));
-    _liqPintarOTs();
-    return true;
-  } catch (e) { return '❌ ' + e.message; }
+function _liqBloqueoConflicto(marcadas) {   // v4.27 · A5: no se liquida con una OT en conflicto
+  const c = marcadas.filter(_liqConflicto);
+  if (!c.length) return false;
+  toast('⚠ No se puede liquidar: el valor del sistema cambió en la(s) OT ' + c.map(o => o.numero_ot).join(', ') + '. Doble clic en cada una para resolver.');
+  return true;
 }
 // ── v4.20 · L1: la lista de OT se recorre arrastrando con el mouse (además de barras y rueda) ──
 function _liqPanear(el) {
@@ -1114,6 +1197,7 @@ window._liqSelLiq = function(id) {
 window._liqGenerar = async function() {
   const marcadas = _liqDatos.ots.filter(o => o._marcada && !o.id_liquidacion);
   if (!marcadas.length) { toast('⚠ Marca al menos una OT pendiente'); return; }
+  if (_liqBloqueoConflicto(marcadas)) return;
   const desde = $id('liq-desde')?.value || _hoyLocal();
   const hasta = $id('liq-hasta')?.value || desde;
   const sub = marcadas.reduce((s,o) => s + parseFloat(o.valor_total||0), 0);
@@ -1144,6 +1228,7 @@ window._liqGenerar = async function() {
 window._liqPagarDirecto = async function() {
   const marcadas = _liqDatos.ots.filter(o => o._marcada && !o.id_liquidacion);
   if (!marcadas.length) { toast('⚠ Marca al menos una OT pendiente'); return; }
+  if (_liqBloqueoConflicto(marcadas)) return;
   const forma = prompt('Forma de pago: EFECTIVO / TRANSFERENCIA / CHEQUE', 'TRANSFERENCIA');
   if (!forma) return;
   const desde = $id('liq-desde')?.value || _hoyLocal();
@@ -1233,8 +1318,15 @@ window._liqPdf = function() {
   const filas = ots.map(o =>
     '<tr><td>' + ESC(o.numero_ot||'') + '</td><td>' + ESC(o.fecha||'') + '</td>' +
     '<td>' + ESC(o._cli) + '</td><td>' + ESC(o.serie||'') + '</td>' +
-    '<td style="text-align:right">$' + parseFloat(o.valor_total||0).toFixed(2) + '</td></tr>'
+    '<td style="text-align:right">' + (o.valor_sistema == null ? '—' : '$' + parseFloat(o.valor_sistema).toFixed(2)) + '</td>' +
+    '<td style="text-align:right">$' + parseFloat(o.valor_total||0).toFixed(2) + (o.valor_ajustado ? ' ✏' : '') + '</td></tr>'
   ).join('');
+  const ajs = [];   // v4.27 · A6: los ajustes de valor quedan en la liquidación
+  ots.forEach(o => ((_liqDatos.ajustes || {})[o.id] || []).forEach(a => { ajs.push([o, a]); }));
+  const filasAj = ajs.map(([o, a]) => '<tr><td>' + ESC(o.numero_ot || '') + '</td><td>' + ESC(_LIQ_ACC[a.accion] || a.accion) + '</td><td>'
+    + ESC(a.alcance === 'ACTIVIDAD' ? (a.detalle || a.actividad || '') : a.alcance === 'DATOS' ? (a.detalle || '') : 'Valor general') + '</td><td style="text-align:right">'
+    + (a.alcance === 'DATOS' || a.valor_anterior == null ? '—' : '$' + parseFloat(a.valor_anterior).toFixed(2)) + '</td><td style="text-align:right">'
+    + (a.alcance === 'DATOS' ? '—' : '$' + parseFloat(a.valor_nuevo || 0).toFixed(2)) + '</td><td>' + ESC(a.motivo || '') + '</td><td>' + ESC(a.usuario || '') + '</td></tr>').join('');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
   <title>Liquidación ${ESC(l.numero||'')}</title>
   <style>body{font-family:Arial,sans-serif;padding:24px;color:#1C2733}
@@ -1246,8 +1338,9 @@ window._liqPdf = function() {
   </style></head><body>
   <h2>LIQUIDACIÓN N° ${ESC(l.numero||'')}</h2>
   <p>Periodo: ${ESC(l.fecha_desde||'')} al ${ESC(l.fecha_hasta||'')} &nbsp;|&nbsp; Estado: <b>${ESC(l.estado||'')}</b></p>
-  <table><thead><tr><th>N° OT</th><th>Fecha</th><th>Cliente</th><th>Serie</th><th>Valor</th></tr></thead>
+  <table><thead><tr><th>N° OT</th><th>Fecha</th><th>Cliente</th><th>Serie</th><th>Valor sistema</th><th>A pagar</th></tr></thead>
   <tbody>${filas}</tbody></table>
+  ${filasAj ? `<h3 style="font-size:13px;margin-top:18px">Ajustes de valor registrados (✏)</h3><table style="font-size:11px"><thead><tr><th>N° OT</th><th>Acción</th><th>Qué</th><th>Antes</th><th>Nuevo</th><th>Motivo</th><th>Usuario</th></tr></thead><tbody>${filasAj}</tbody></table>` : ''}
   <div class="tot">Subtotal: $${parseFloat(l.subtotal||0).toFixed(2)} &nbsp;|&nbsp;
   IVA (${l.iva_pct||15}%): $${parseFloat(l.iva_valor||0).toFixed(2)} &nbsp;|&nbsp;
   TOTAL: $${parseFloat(l.total||0).toFixed(2)}</div>
@@ -2073,7 +2166,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.25</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.27</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
