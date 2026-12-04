@@ -106,7 +106,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.32</strong>
+        <strong>Versión PROSOL v4.33</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -216,7 +216,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.32';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.33';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -674,7 +674,7 @@ VIEWS.liquidacion = async () => {
       const score = (x) => (x.id_equipo?2:0)+(x.id_cliente?2:0)+(x.serie?1:0)+((x.estado&&x.estado!=='POR REVISAR')?1:0);
       if (!prev || score(o) > score(prev)) _vistas[k] = o;
     });
-    const otsUnicas = Object.values(_vistas);
+    const otsUnicas = Object.values(_vistas).filter(o => !_liqEsCargaInicial(o));   // v4.33: las «INI…» (carga inicial, $0) no se liquidan
     _liqDatos.ots = otsUnicas.map(o => ({
       ...o,
       _cli: cliMap[o.id_cliente] || o.cliente_nombre || '—',
@@ -966,6 +966,11 @@ function _liqAltoPanel() {   // v4.20 · L1: la ventana llega hasta el borde inf
   el.style.height = Math.max(260, window.innerHeight - top - 70) + 'px';
 }
 window.addEventListener('resize', () => { try { _liqAltoPanel(); } catch (e) {} });
+function _liqEsCargaInicial(o) { return /^INI/i.test(String(o.numero_ot || '').trim()); }
+function _liqNumOT(o) { const n = parseInt(String(o.numero_ot || '').replace(/\D/g, ''), 10); return isNaN(n) ? -1 : n; }
+function _liqOrdenOT(a, b) {
+  return String(b.fecha || '').slice(0, 10).localeCompare(String(a.fecha || '').slice(0, 10)) || (_liqNumOT(b) - _liqNumOT(a));
+}
 function _liqPintarOTs(soloPend) {
   _liqPanear($id('liq-panel-ot')); _liqAltoPanel();
   const tbody = $id('liq-tbody-ot');
@@ -978,8 +983,8 @@ function _liqPintarOTs(soloPend) {
   if (q) rows = rows.filter(o =>
     [o.numero_ot, o._cli, o.serie, o.tipo_ot, o.estado].some(x => String(x||'').toLowerCase().includes(q))
   );
-  // Ordenar OT descendente por número
-  rows = [...rows].sort((a,b) => parseInt(b.numero_ot||'0') - parseInt(a.numero_ot||'0'));
+  // v4.33: más reciente primero (fecha y luego N°); un N° que no es número no rompe el orden
+  rows = [...rows].sort(_liqOrdenOT);
   // Paleta de colores para grupos de liquidación
   const LIQ_COLORES = ['#E8F8F5','#EBF5FB','#FEF9E7','#F5EEF8','#FDFEFE','#EAFAF1','#FEF5E7','#EAF2F8'];
   const liqColorMap = {};
@@ -990,7 +995,7 @@ function _liqPintarOTs(soloPend) {
       colorIdx++;
     }
   });
-  tbody.innerHTML = rows.slice(0,200).map(o => {
+  tbody.innerHTML = rows.map(o => {
     const pend = !o.id_liquidacion;
     const marc = o._marcada;
     const incl = pend ? (marc ? '☑' : '☐') : (marc ? '🔓☑' : '🔒☐');
@@ -2448,7 +2453,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.32</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.33</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
