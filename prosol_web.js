@@ -106,7 +106,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.31</strong>
+        <strong>Versión PROSOL v4.32</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -216,7 +216,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.31';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.32';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -1491,8 +1491,27 @@ window._liqGenerar = async function() {
   } catch(e) { toast('❌ ' + e.message); }
 };
 
+// v4.32: «Pagar / Liquidar» sin OT pendientes marcadas sobre una liquidación de cierre de semana → su propio flujo
+window._liqPagarSemana = function() {
+  const ab = (_liqDatos.liqList || []).filter(l => l.cerrado_en && ['EN_REVISION', 'APROBADA', 'PARCIAL'].includes(l.estado));
+  if (!ab.length) return false;
+  const l = ab.find(x => x.id === _liqDatos.selLiq) || ab.sort((a, b) => parseInt(b.numero || '0') - parseInt(a.numero || '0'))[0];
+  if (_liqDatos.selLiq !== l.id) _liqSelLiq(l.id);
+  if (l.estado === 'EN_REVISION') {
+    const ots = (_liqDatos.ots || []).filter(o => o.id_liquidacion === l.id), falta = ots.filter(o => (o.liq_decision || '') !== 'PAGAR').length;
+    modal('<h3 style="margin:0 0 10px">💵 Pagar / Liquidar</h3><p>La liquidación <b>N°' + ESC(l.numero) + '</b> (' + ESC(String(l.fecha_desde || '').slice(0, 10)) + ' al ' + ESC(String(l.fecha_hasta || '').slice(0, 10))
+      + ' · $' + parseFloat(l.total || 0).toFixed(2) + ') está <b>EN REVISIÓN</b>.</p><p>Para pagarla:</p><ol><li>Marca ✅ Pagar o ⏸ Retener en cada OT (faltan <b>' + falta + '</b> de ' + ots.length + ').</li>'
+      + '<li>«📋 Ver detalle» › <b>Aprobar</b>.</li><li>Vuelve a «💵 Pagar / Liquidar» para registrar el pago.</li></ol>'
+      + '<div style="text-align:right"><button class="btn-web sec" onclick="PROSOL_WEB.cerrarModal()">Cerrar</button></div>');
+    return true;
+  }
+  _liqAbonar(true);
+  return true;
+};
+
 window._liqPagarDirecto = async function() {
   const marcadas = _liqDatos.ots.filter(o => o._marcada && !o.id_liquidacion);
+  if (!marcadas.length && _liqPagarSemana()) return;
   if (!marcadas.length) { toast('⚠ Marca al menos una OT pendiente'); return; }
   if (_liqSoloRango()) return;
   if (_liqBloqueoConflicto(marcadas)) return;
@@ -2429,7 +2448,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.31</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.32</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
