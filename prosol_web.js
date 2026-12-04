@@ -31,6 +31,7 @@ function modal(html) {
     m.innerHTML = '<div class="modal-web-box" id="_modal_box"></div>';
     document.body.appendChild(m);
   }
+  $id('_modal_box').className = 'modal-web-box';
   $id('_modal_box').innerHTML = html;
   m.classList.remove('oculto');
 }
@@ -105,7 +106,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.29</strong>
+        <strong>Versión PROSOL v4.30</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -215,7 +216,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.29';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.30';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -1011,6 +1012,7 @@ function _liqConflicto(o) {
   return !!(o && o.valor_ajustado && o.valor_sistema != null && o.valor_sistema_ref != null
             && Math.abs(parseFloat(o.valor_sistema) - parseFloat(o.valor_sistema_ref)) >= 0.005);
 }
+const _LIQ_FIRMAS = [['Solicitado por', 'Katty Canales'], ['Aprobado por', 'Ing. Carlos Franco'], ['Recibí conforme', '']];   // v4.30
 const _LIQ_ACC = { AJUSTE: 'Ajuste', CAMBIO_DIRECTO: 'Cambio directo', MANTENER: 'Mantener ajuste', ACEPTAR_SISTEMA: 'Aceptar sistema',
   VOLVER_SISTEMA: 'Volver al sistema', CUADRE_EXCEL: 'Cuadre Excel', CREADA_EXCEL: 'Creada desde Excel', DATOS: 'Datos de la línea' };
 function _liqAjustesHtml(id, max) {
@@ -1311,21 +1313,22 @@ window._liqDetalle = async function(id) {   // P4
   const acts = await _liqTareas(ots.concat(ret).map(o => o.id));
   _liqDatos._detActs = acts;
   const sub = ots.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0), iva = Math.round(sub * 0.15 * 100) / 100;
-  const fila = o => `<tr ondblclick="_liqResumenOT('${o.id}', true)" style="cursor:pointer"><td>${ESC(o.numero_ot || '')}</td><td>${ESC(String(o.fecha || '').slice(0, 10))}</td><td>${ESC(o._cli || '')}</td>
-      <td style="font-size:11px">${ESC(_liqTareaTxt(o, acts))}</td><td>${ESC(o.serie || '')}</td><td style="text-align:right">$${parseFloat(o.valor_total || 0).toFixed(2)}${o.valor_ajustado ? ' ✏' : ''}</td></tr>`;
+  const fila = o => `<tr ondblclick="_liqResumenOT('${o.id}', true)" style="cursor:pointer"><td>${ESC(o.numero_ot || '')}</td><td style="white-space:nowrap">${ESC(String(o.fecha || '').slice(0, 10))}</td><td>${ESC(o._cli || '')}</td>
+      <td style="font-size:11px">${ESC(_liqTareaTxt(o, acts))}</td><td style="font-size:11px">${ESC(o.serie || '')}</td><td style="text-align:right;white-space:nowrap">$${parseFloat(o.valor_total || 0).toFixed(2)}${o.valor_ajustado ? ' ✏' : ''}</td></tr>`;
   const enRev = l.estado === 'EN_REVISION', pend = ots.filter(o => o.liq_decision !== 'PAGAR').length;
-  modal(`<div style="min-width:min(1000px,92vw)"><h3>📋 Liquidación N°${ESC(l.numero || '')} · ${ESC(String(l.fecha_desde || '').slice(0, 10))} al ${ESC(String(l.fecha_hasta || '').slice(0, 10))} · ${ESC(l.estado === 'EN_REVISION' ? 'EN REVISIÓN' : (l.estado || ''))}</h3>
+  modal(`<div><h3>📋 Liquidación N°${ESC(l.numero || '')} · ${ESC(String(l.fecha_desde || '').slice(0, 10))} al ${ESC(String(l.fecha_hasta || '').slice(0, 10))} · ${ESC(l.estado === 'EN_REVISION' ? 'EN REVISIÓN' : (l.estado || ''))}</h3>
     <p style="font-size:12px;color:#566573;margin:0 0 6px">Doble clic en una OT: resumen.${enRev && pend ? ' <b style="color:#B9770E">Faltan ' + pend + ' OT por revisar (✅ Pagar / ⏸ Retener) en la lista.</b>' : ''}</p>
-    <div style="max-height:55vh;overflow:auto"><table class="tbl-web" style="width:100%;font-size:12px"><thead><tr><th>OT</th><th>Fecha</th><th>Cliente</th><th>Tareas / descripción</th><th>Serie</th><th>Valor OT</th></tr></thead>
+    <div style="max-height:58vh;overflow-y:auto;overflow-x:hidden"><table class="tbl-web" style="width:100%;font-size:12px"><colgroup><col style="width:7%"><col style="width:10%"><col style="width:22%"><col style="width:41%"><col style="width:11%"><col style="width:9%"></colgroup><thead><tr><th>OT</th><th>Fecha</th><th>Cliente</th><th>Tareas / descripción</th><th>Serie</th><th style="text-align:right">Valor OT</th></tr></thead>
     <tbody>${ots.map(fila).join('') || '<tr><td colspan="6" style="color:#888">Sin OT para pagar</td></tr>'}</tbody></table>
     ${ret.length ? '<div style="font-weight:700;font-size:12px;margin:8px 0 4px;color:#B9770E">⏸ Retenidas (pasan a la semana siguiente)</div><table class="tbl-web" style="width:100%;font-size:11px"><tbody>' + ret.map(o => `<tr ondblclick="_liqResumenOT('${o.id}', true)"><td>${ESC(o.numero_ot || '')}</td><td>${ESC(String(o.fecha || '').slice(0, 10))}</td><td>${ESC(o._cli || '')}</td><td>${ESC(o.liq_motivo || '')}</td><td style="text-align:right">$${parseFloat(o.valor_total || 0).toFixed(2)}</td></tr>`).join('') + '</tbody></table>' : ''}</div>
-    <div style="display:flex;gap:18px;justify-content:flex-end;font-weight:700;margin:8px 0">Subtotal: $${sub.toFixed(2)} <span>IVA (15%): $${iva.toFixed(2)}</span> <span style="color:var(--naranja)">TOTAL A PAGAR: $${(sub + iva).toFixed(2)}</span></div>
+    <div style="display:flex;gap:18px;justify-content:flex-end;flex-wrap:wrap;font-weight:700;margin:8px 0">Subtotal: $${sub.toFixed(2)} <span>IVA (15%): $${iva.toFixed(2)}</span> <span style="color:var(--naranja)">TOTAL A PAGAR: $${(sub + iva).toFixed(2)}</span></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
       ${enRev ? '<button class="btn-web" style="background:#117A65;color:#fff" onclick="_liqAprobar(\'' + id + '\')">✔ Aprobar</button>' : ''}
       ${l.estado === 'APROBADA' ? '<button class="btn-web" style="background:#B9770E;color:#fff" onclick="_liqVolverRevisar(\'' + id + '\')">↺ Volver a revisar</button>' : ''}
       <button class="btn-web sec" onclick="_liqImprimir('${id}', false)">🖨 Imprimir</button>
       <button class="btn-web sec" onclick="_liqImprimir('${id}', true)">📄 Imprimir PDF</button>
       <button class="btn-web sec" onclick="_liqCerrarDetalle()">Cerrar</button></div></div>`);
+  $id('_modal_box').classList.add('ancho');
 };
 window._liqCerrarDetalle = function() { _liqDatos._detalle = null; _liqDatos._detActs = null; cerrarModal(); };
 window._liqAprobar = async function(id) {
@@ -1344,7 +1347,7 @@ window._liqVolverRevisar = async function(id) {
 function _liqDocHtml(l, ots, ret, acts) {
   const sub = ots.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0), iva = Math.round(sub * 0.15 * 100) / 100;
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Liquidación ${ESC(l.numero || '')}</title>
-  <style>body{font-family:Arial,sans-serif;padding:20px;color:#1C2733;font-size:12px}h2{margin:0}table{width:100%;border-collapse:collapse;margin:12px 0}
+  <style>@page{size:A4 landscape;margin:12mm}body{font-family:Arial,sans-serif;padding:10px;color:#1C2733;font-size:12px}h2{margin:0}table{width:100%;border-collapse:collapse;margin:12px 0}
   th{background:#1C2733;color:#fff;padding:5px 6px;text-align:left}td{padding:4px 6px;border-bottom:1px solid #E5E8EA}.r{text-align:right}
   .tot td{font-weight:700}.firmas{display:flex;justify-content:space-around;margin-top:60px}.firmas div{border-top:1px solid #1C2733;width:28%;text-align:center;padding-top:4px}
   .pie{font-size:10px;color:#888;margin-top:30px;text-align:center}</style></head><body>
@@ -1355,7 +1358,7 @@ function _liqDocHtml(l, ots, ret, acts) {
   <tr class="tot"><td colspan="5" class="r">Subtotal</td><td class="r">$${sub.toFixed(2)}</td></tr><tr class="tot"><td colspan="5" class="r">IVA 15%</td><td class="r">$${iva.toFixed(2)}</td></tr>
   <tr class="tot"><td colspan="5" class="r">TOTAL A PAGAR</td><td class="r">$${(sub + iva).toFixed(2)}</td></tr></tbody></table>
   ${ret.length ? '<p><b>Retenidas (pasan a la semana siguiente):</b> ' + ret.map(o => ESC(o.numero_ot) + ' (' + ESC(o.liq_motivo || '') + ')').join(' · ') + '</p>' : ''}
-  <div class="firmas"><div>Elaborado por</div><div>Aprobado por</div><div>Recibí conforme</div></div>
+  <div class="firmas">${_LIQ_FIRMAS.map(([t, n]) => '<div>' + (n ? '<b>' + ESC(n) + '</b><br>' : '<br>') + t + '</div>').join('')}</div>
   <div class="pie">Potenciado por ROCKENSY S.A. &amp; MIG — Tec. Master Luis Martínez Ibáñez</div></body></html>`;
 }
 function _liqCargarJsPdf() {
@@ -1371,18 +1374,23 @@ window._liqImprimir = async function(id, pdf) {
   if (!pdf) { const w = window.open('', '_blank'); if (w) { w.document.write(_liqDocHtml(l, ots, ret, acts)); w.document.close(); setTimeout(() => w.print(), 300); } return; }
   try {
     await _liqCargarJsPdf();
-    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });   // 842 × 595
     const sub = ots.reduce((s, o) => s + parseFloat(o.valor_total || 0), 0), iva = Math.round(sub * 0.15 * 100) / 100;
     doc.setFontSize(13); doc.text('PROSOL - LIQUIDACIÓN SEMANAL N° ' + (l.numero || ''), 40, 40);
     doc.setFontSize(9); doc.text('Periodo: ' + String(l.fecha_desde || '').slice(0, 10) + ' al ' + String(l.fecha_hasta || '').slice(0, 10) + ' - Estado: ' + (l.estado === 'EN_REVISION' ? 'EN REVISIÓN' : (l.estado || '')) + (l.tipo === 'PARCIAL' ? ' - parcial' : '') + (l.aprobado_por ? ' - aprobada por ' + l.aprobado_por : ''), 40, 56);
-    doc.autoTable({ startY: 66, styles: { fontSize: 8 }, headStyles: { fillColor: [28, 39, 51] }, columnStyles: { 5: { halign: 'right' } },
+    doc.autoTable({ startY: 66, margin: { left: 40, right: 40 }, styles: { fontSize: 8, overflow: 'linebreak' }, headStyles: { fillColor: [28, 39, 51] },
+      columnStyles: { 0: { cellWidth: 45 }, 1: { cellWidth: 62 }, 2: { cellWidth: 170 }, 3: { cellWidth: 330 }, 4: { cellWidth: 80 }, 5: { cellWidth: 75, halign: 'right' } },
       head: [['OT', 'Fecha', 'Cliente', 'Tareas / descripción', 'Serie', 'Valor OT']],
       body: ots.map(o => [o.numero_ot || '', String(o.fecha || '').slice(0, 10), o._cli || '', _liqTareaTxt(o, acts).replace(/·/g, '-'), o.serie || '', '$' + parseFloat(o.valor_total || 0).toFixed(2)]),
       foot: [['', '', '', '', 'Subtotal', '$' + sub.toFixed(2)], ['', '', '', '', 'IVA 15%', '$' + iva.toFixed(2)], ['', '', '', '', 'TOTAL A PAGAR', '$' + (sub + iva).toFixed(2)]], footStyles: { fillColor: [245, 246, 248], textColor: 20, halign: 'right' } });
     let y = doc.lastAutoTable.finalY + 20;
-    if (ret.length) { doc.text('Retenidas (pasan a la semana siguiente): ' + ret.map(o => o.numero_ot + ' (' + (o.liq_motivo || '') + ')').join(' - '), 40, y, { maxWidth: 515 }); y += 24; }
-    y = Math.max(y + 50, 700); [['Elaborado por', 60], ['Aprobado por', 235], ['Recibí conforme', 410]].forEach(([t, x]) => { doc.line(x, y, x + 130, y); doc.text(t, x + 30, y + 12); });
-    doc.setFontSize(7); doc.text('Potenciado por ROCKENSY S.A. & MIG — Tec. Master Luis Martínez Ibáñez', 297, 815, { align: 'center' });
+    if (ret.length) { doc.text('Retenidas (pasan a la semana siguiente): ' + ret.map(o => o.numero_ot + ' (' + (o.liq_motivo || '') + ')').join(' - '), 40, y, { maxWidth: 760 }); y += 24; }
+    if (y > 470) { doc.addPage(); y = 60; }
+    y = Math.max(y + 55, 500);
+    _LIQ_FIRMAS.forEach(([t, n], i) => { const x = 70 + i * 250; doc.line(x, y, x + 190, y); doc.setFontSize(9);
+      if (n) doc.text(n, x + 95, y + 13, { align: 'center' }); doc.text(t, x + 95, y + (n ? 25 : 13), { align: 'center' }); });
+    const np = doc.getNumberOfPages();
+    for (let i = 1; i <= np; i++) { doc.setPage(i); doc.setFontSize(7); doc.text('Potenciado por ROCKENSY S.A. & MIG — Tec. Master Luis Martínez Ibáñez', 421, 580, { align: 'center' }); }
     doc.save('Liquidacion_' + (l.numero || '') + '.pdf');
   } catch (e) { toast('❌ ' + e.message); }
 };
@@ -1391,24 +1399,25 @@ window._liqResumenOT = async function(id, desdeDetalle) {   // P5
   modal('<p>⏳ Cargando OT ' + ESC(o.numero_ot || '') + '…</p>');
   const acts = await API.select('ot_actividades', { id_orden: id, order: 'creado.asc' }).catch(() => []);
   const m = v => v == null ? '—' : '$' + parseFloat(v).toFixed(2);
-  const ln = (t, v) => v ? `<tr><td style="color:#566573;width:150px">${t}</td><td>${v}</td></tr>` : '';
+  const ln = (t, v) => v ? `<tr><td style="color:#566573">${t}</td><td>${v}</td></tr>` : '';
   const liq = (_liqDatos.liqList || []).find(x => x.id === (o.id_liquidacion || o.liq_retenida_de));
-  modal(`<div style="min-width:min(760px,90vw)"><h3>🧾 OT ${ESC(o.numero_ot || '')} · ${ESC(String(o.fecha || '').slice(0, 10))}</h3>
-    <table class="tbl-web" style="width:100%;font-size:12px"><tbody>
+  modal(`<div><h3>🧾 OT ${ESC(o.numero_ot || '')} · ${ESC(String(o.fecha || '').slice(0, 10))}</h3>
+    <table class="tbl-web" style="width:100%;font-size:12px"><colgroup><col style="width:22%"><col style="width:78%"></colgroup><tbody>
       ${ln('Cliente', ESC(o._cli || ''))}${ln('Serie / equipo', ESC((o.serie || '') + (o._modelo ? ' · ' + o._modelo : '')))}${ln('Tipo de OT', ESC(o.tipo_ot || ''))}${ln('Estado', ESC(o.estado || ''))}
       ${ln('Técnico', ESC(o.firma_realiza || ''))}${ln('Recibió', ESC(o.firma_recibe || ''))}${ln('Horas máquina', o.horas_maquina != null ? ESC(String(o.horas_maquina)) : '')}
       ${ln('Trabajo realizado', ESC(o.trabajo_realizado || ''))}${ln('Recomendaciones', ESC(o.recomendaciones || ''))}${ln('Observaciones', ESC(String(o.observaciones || '').replace(/📍 \S+/g, '').slice(0, 400)))}
       ${ln('Liquidación', liq ? 'N°' + ESC(liq.numero || '') + ' · ' + ESC(liq.estado || '') + (o.liq_decision ? ' · ' + ESC(o.liq_decision === 'RETENER' ? '⏸ retenida: ' + (o.liq_motivo || '') : '✅ pago autorizado') : '') : 'Pendiente')}
     </tbody></table>
     <div style="font-weight:700;font-size:12px;margin:8px 0 4px">Actividades</div>
-    <table class="tbl-web" style="width:100%;font-size:11px"><thead><tr><th>Actividad</th><th>Nivel</th><th>Cant.</th><th>Sistema</th><th>A pagar</th></tr></thead><tbody>
+    <table class="tbl-web" style="width:100%;font-size:11px"><colgroup><col style="width:52%"><col style="width:12%"><col style="width:8%"><col style="width:14%"><col style="width:14%"></colgroup><thead><tr><th>Actividad</th><th>Nivel</th><th>Cant.</th><th>Sistema</th><th>A pagar</th></tr></thead><tbody>
       ${acts.map(a => `<tr><td>${ESC(a.descripcion || '')}</td><td>${ESC(a.nivel || '')}</td><td>${ESC(String(a.cantidad || 1))}</td><td>${m(a.valor_sistema)}</td><td>${m(a.valor)}${a.valor_manual ? ' ✏' : ''}</td></tr>`).join('') || '<tr><td colspan="5" style="color:#888">Sin actividades</td></tr>'}
     </tbody></table>
-    <div style="display:flex;gap:18px;justify-content:flex-end;font-weight:700;margin:8px 0">Valor sistema: ${m(o.valor_sistema)} <span style="color:var(--naranja)">A pagar: ${m(o.valor_total)}${o.valor_ajustado ? ' ✏' : ''}</span></div>
+    <div style="display:flex;gap:18px;justify-content:flex-end;flex-wrap:wrap;font-weight:700;margin:8px 0">Valor sistema: ${m(o.valor_sistema)} <span style="color:var(--naranja)">A pagar: ${m(o.valor_total)}${o.valor_ajustado ? ' ✏' : ''}</span></div>
     <details><summary style="cursor:pointer;font-size:12px;font-weight:600">Ajustes registrados</summary>${_liqAjustesHtml(o.id, 20)}</details>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
       <button class="btn-web prim" onclick="_liqVerOriginal('${o.id}')">📄 Ver OT original</button>
       <button class="btn-web sec" onclick="${desdeDetalle && _liqDatos._detalle ? `_liqDetalle('${_liqDatos._detalle}')` : 'PROSOL_WEB.cerrarModal()'}">Cerrar</button></div></div>`);
+  $id('_modal_box').classList.add('ancho');
 };
 window._liqVerOriginal = function(id) {
   const o = _liqDatos.ots.find(x => x.id === id); if (!o) return;
@@ -2388,7 +2397,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.29</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.30</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
