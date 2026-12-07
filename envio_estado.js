@@ -48,6 +48,29 @@
     firma_realiza: tecnico || '', firma_recibe: o.FIRMA_RECIBE || '', origen: 'CAMPO'   // v4.22 · quién recibe
   });
 
+  // v4.36 · C1: código provisional de la terminal de campo (OT-<n>-<SUFIJO>, sufijo = 3 letras del técnico, lo da la nube);
+  // la nube lo cambia por el definitivo OT-#### al llegar. Solo cuando la nube lo tiene activo (ot_codigo_activo).
+  async function codigoProvisional(tecnico) {
+    try {
+      if (!(await API.rpc('ot_codigo_activo', {}))) return null;
+      let term = localStorage.getItem('prosol_ot_terminal');
+      if (!term) {
+        const u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '' + Math.random());
+        term = 'CAMPO-' + u.replace(/[^A-Za-z0-9]/g, '').slice(0, 12).toUpperCase();
+        localStorage.setItem('prosol_ot_terminal', term);
+      }
+      let suf = localStorage.getItem('prosol_ot_sufijo');
+      if (!suf) {
+        suf = await API.rpc('ot_sufijo_terminal', { p_terminal: term, p_usuario: tecnico || term, p_tipo: 'CAMPO' });
+        if (!/^[A-Z0-9]{2,8}$/.test(suf || '')) return null;
+        localStorage.setItem('prosol_ot_sufijo', suf);
+      }
+      const n = (parseInt(localStorage.getItem('prosol_ot_prov_n') || '0', 10) || 0) + 1;
+      localStorage.setItem('prosol_ot_prov_n', String(n));
+      return 'OT-' + String(n).padStart(4, '0') + '-' + suf;
+    } catch (e) { return null; }
+  }
+
   // Sube una OT completa; si ya existe en la nube solo agrega lo que falte (reintento seguro)
   async function subirUna(o, tecnico, idPrevio) {
     // v4.35: la OT se busca por su id de la nube (si ya se subió antes) o por N° + serie + fecha con CUALQUIER origen:
@@ -61,7 +84,12 @@
       id = ya && ya.length ? ya[0].id : null;
     }
     let nota = id ? 'ya estaba en la nube; se completó' : '';
-    if (!id) { const r = await API.insert('ordenes', cuerpo(o, tecnico)); id = r && r.id; }
+    if (!id) {
+      const fila = cuerpo(o, tecnico);
+      const prov = await codigoProvisional(tecnico);
+      if (prov) fila.id_escritorio = prov;
+      const r = await API.insert('ordenes', fila); id = r && r.id;
+    }
     ultimoId = id;
     if (!id) throw new Error('La nube no devolvió el id de la orden');
     const acts = (o.ACTIVIDADES || []).filter((a) => a && a.DESCRIPCION);
