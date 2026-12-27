@@ -49,7 +49,7 @@
 <!-- Barra de estado de sincronización (signature, siempre visible) -->
 <header id="syncbar" class="syncbar">
   <div class="syncbar-left">
-    <span class="brand">PROSOL</span><span class="brand-sub">Campo</span><span class="brand-ver" id="brand-ver">v4.48</span>
+    <span class="brand">PROSOL</span><span class="brand-sub">Campo</span><span class="brand-ver" id="brand-ver">v4.49</span>
   </div>
   <div class="syncbar-right">
     <button id="chip-catalogo" class="chip" data-go="oficina">
@@ -243,6 +243,7 @@
     <div class="searchbar">
       <input id="buscar-equipo" type="search" placeholder="Filtrar por serie, cliente o modelo">
     </div>
+    <button class="btn btn-primary btn-block" id="btn-eq-escanear" type="button" style="margin:0 0 8px">⛶ Escanear QR / código de barras</button>
     <p class="list-count" id="equipos-count"></p>
     <div class="tw">
       <div class="tw-head">
@@ -265,6 +266,17 @@
     <div class="sticky-foot">
       <button class="btn btn-primary btn-block" id="btn-ot-desde-eq">Crear orden para este equipo</button>
     </div>
+  </section>
+
+  <!-- PANTALLA: HISTORIAL POR QR / CÓDIGO DE BARRAS (v4.49 · M1–M4, lib/movil_qr.js) -->
+  <section class="screen" data-screen="equipo-qr">
+    <div class="screen-head">
+      <button class="back" data-go="equipos">‹</button>
+      <h1 id="eqq-titulo">Historial del equipo</h1>
+      <button class="btn btn-ghost" id="eqq-pdf" type="button" style="margin-left:auto;padding:6px 10px">📄 PDF</button>
+    </div>
+    <div id="eqq-cuerpo"></div>
+    <button id="eqq-ir" data-go="equipo-qr" type="button" hidden></button>
   </section>
 
   <!-- PANTALLA: PROGRAMACIONES -->
@@ -582,6 +594,7 @@
     <div class="gd-nube" id="gd-nube">—</div>
     <button class="btn btn-primary btn-block" id="gd-whatsapp" style="margin-top:12px">📲 Enviar por WhatsApp (grupo técnico, cliente, otros)</button>
     <button class="btn btn-ghost btn-block" id="gd-reintentar" style="margin-top:8px" hidden>☁ Reintentar envío a oficina</button>
+    <button class="btn btn-block" id="gd-etiqueta" type="button" style="margin-top:8px;background:var(--grafito,#1C2733);color:#fff">🏷 Imprimir etiqueta</button>
     <button class="btn btn-ghost btn-block" id="gd-listo" style="margin-top:8px">Listo</button>
   </div>
 </div>
@@ -667,6 +680,7 @@
 <script src="lib/jszip.min.js"></script>
 <script src="lib/api.js"></script>
 <script src="lib/auth.js"></script>
+<script src="lib/cambio_clave.js"></script>
 <script src="lib/perfil.js"></script>
 <script src="lib/wa.js"></script>
 <script src="lib/agenda.js"></script>
@@ -696,6 +710,8 @@
 <script src="lib/web_exp_modulos.js"></script>
 <script src="lib/web_ordenes.js"></script>
 <script src="lib/etiqueta_qr.js"></script>
+<script src="lib/reglas_mantto.js"></script>
+<script src="lib/movil_qr.js"></script>
 <script src="lib/web_maestros.js"></script>
 <script src="lib/web_bodega.js"></script>
 <script src="lib/ubic_core.js"></script>

@@ -106,7 +106,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.48</strong>
+        <strong>Versión PROSOL v4.49</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -216,7 +216,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.48';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.49';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -2634,7 +2634,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.48</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.49</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
@@ -2699,7 +2699,7 @@ VIEWS.config = async ()=>{
         ? tabla(['Usuario','Nombre','Perfil','Áreas','Estado','Técnico vinculado',''],
             usrs.map(u=>[ESC(u.usuario||'—'),ESC(u.nombre||'—'),ESC(u.perfil||'—'),ESC(u.areas||'—'),
               `<span style="color:${u.estado==='ACTIVO'?'#27AE60':'#E74C3C'};font-weight:700">${ESC(u.estado||'—')}</span>`,
-              ESC(u.id_tecnico||'—'),
+              ESC(u.id_tecnico||'—')+(u.debe_cambiar_clave?' <span title="Debe cambiar la clave al primer ingreso">🔑</span>':''),
               `<button class="btn-web mini sec" data-uid="${u.id}">✎ Editar</button>`+(_esAdminWeb()?` <button class="btn-web mini sec" data-uver="${ESC(u.usuario)}" title="Ver clave (queda registrado)">👁 Clave</button>`:'')]))
           +(_esAdminWeb()?`<div style="margin-top:6px"><button class="btn-web sec" id="cfgHistClaves">📜 Historial de claves</button></div>`:'')
         : '<p style="color:#888;font-size:13px">Sin usuarios. Agrega uno.</p>';
@@ -2757,6 +2757,7 @@ async function _editarUsuario(id, lista){
     <select class="inp-web" id="uu_tec"><option value="">(ninguno)</option>${tecOpc.map(t=>`<option value="${ESC(t.id)}" data-nom="${ESC(t.nom)}" ${u&&u.id_tecnico===t.id?'selected':''}>${ESC(t.id)} · ${ESC(t.nom)}</option>`).join('')}</select>
     <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 4px">Nueva contraseña</label>
     <input class="inp-web" id="uu_pwd" type="password" placeholder="${u?'Dejar vacío para no cambiar':'Contraseña nueva'}">
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin:6px 0 0"><input type="checkbox" id="uu_dcc" ${(!u||u.debe_cambiar_clave)?'checked':''}> Debe cambiar la clave al primer ingreso</label>
     <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 4px">Perfil</label>
     <select class="inp-web" id="uu_per">
       <option ${(!u||u.perfil==='ADMIN')?'selected':''}>ADMIN</option>
@@ -2786,6 +2787,7 @@ async function _editarUsuario(id, lista){
     const ars=[...document.querySelectorAll('#uu_areas input:checked')].map(x=>x.value);
     if(ars.includes('FACTURACION')&&(ars.includes('BODEGA')||ars.includes('REPUESTOS'))){toast('⚠ Control del proceso: Facturación no se combina con Bodega ni Repuestos');return;}
     const row={usuario:usr,nombre:nom,perfil:$id('uu_per').value,estado:$id('uu_est').value,id_tecnico:$id('uu_tec').value||'',areas:ars.join(',')};
+    row.debe_cambiar_clave=!!$id('uu_dcc').checked;   // v4.49 · U1
     // v3.53: en la nube se guarda con la función del servidor (valida al administrador, sal aleatoria por usuario)
     if(API.hayNube()){
       if(!u && !pwd){toast('⚠ La contraseña es obligatoria para un usuario nuevo');return;}
