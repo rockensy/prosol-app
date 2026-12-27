@@ -106,7 +106,7 @@ function mostrarLogin() {
       <div style="text-align:center;margin-top:16px;font-size:.74rem;color:#8899AA;line-height:1.7">
         ROCKENSY S.A. &amp; MIG<br>
         Tec. Master Luis Martinez Ibáñez · Cel: 096 701 5684<br>
-        <strong>Versión PROSOL v4.52</strong>
+        <strong>Versión PROSOL v4.53</strong>
       </div>
     </div>`;
   document.body.appendChild(div);
@@ -216,7 +216,7 @@ function arrancarApp(sesion) {
   const ub = $id('userBadge');
   if(ub) ub.textContent = (sesion.nombre||sesion.usuario||'Admin')+' · '+(sesion.perfil||'ADMIN');
 
-  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.52';
+  if($id('footerVersion')) $id('footerVersion').textContent = 'Versión PROSOL v4.53';
 
   // Menú — solo módulos reales del escritorio PROSOL
   // Orden del menú PROSOL — igual que escritorio
@@ -399,7 +399,7 @@ VIEWS.programacion = async () => {
       const e=eqMap[p.id_equipo]||{}, c=cliMap[p.id_cliente]||{};
       return (!q||[p.serie,p.tipo_mantenimiento,e.nombre_equipo,c.razon_social].some(x=>String(x||'').toLowerCase().includes(q)))
         && (!est||(p.estado||'PROGRAMADA')===est);
-    }).sort((a,b)=>(a.fecha_programada||'').localeCompare(b.fecha_programada||''))
+    }).sort((a,b)=>((b.fecha_programada||'')+(b.hora||'')).localeCompare((a.fecha_programada||'')+(a.hora||'')))   // v4.53: más reciente arriba
       .map(p=>{
         const e=eqMap[p.id_equipo]||{}, c=cliMap[p.id_cliente]||{};
         // v4.06: rojo con ⚠ solo las visitas NO atendidas (misma regla del calendario); ejecutadas en verde y sin «+ OT»
@@ -2634,7 +2634,7 @@ VIEWS.config = async ()=>{
     <h3>ℹ App Móvil</h3>
     <p style="font-size:13px">URL: <b>https://rockensy.github.io/prosol-app/</b></p>
     <p style="font-size:13px">Usa las mismas credenciales Supabase que el sistema de escritorio.</p>
-    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.52</b></p>
+    <p style="font-size:12px;color:#888;margin-top:4px">Versión actual: <b>PROSOL v4.53</b></p>
   </div>`;
   $id('cfgGuardar').addEventListener('click',()=>{
     const url=($id('cfgUrl').value||'').trim().replace(/\/+$/,'');
