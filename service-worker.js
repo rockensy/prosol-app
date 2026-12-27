@@ -1,5 +1,5 @@
 /* PROSOL Campo · service worker — cachea la app para uso sin internet. */
-const CACHE = "prosol-campo-v147";
+const CACHE = "prosol-campo-v148";
 const ASSETS = [
   "./index.html",
   "./style.css",
@@ -14,6 +14,9 @@ const ASSETS = [
   "./postventa.js",
   "./autorizacion.html",
   "./autorizacion.js",
+  "./equipo.html",
+  "./lib/qrcode.js",
+  "./lib/etiqueta_qr.js",
   "./lib/jszip.min.js",
   "./lib/api.js",
   "./lib/auth.js",
@@ -123,10 +126,10 @@ self.addEventListener("fetch", (e) => {
   }
   // v3.90: la página de seguimiento del CLIENTE siempre se trae de internet (nunca una versión vieja guardada);
   // sin señal se usa la última copia.
-  if (/\/(seguimiento\.html|seguimiento\.js|postventa\.js)$/.test(url.pathname)) {
+  if (/\/(seguimiento\.html|seguimiento\.js|postventa\.js|equipo\.html)$/.test(url.pathname)) {   // v4.48: + historial del equipo por QR
     e.respondWith(fetch(e.request, { cache: "no-store" }).then((res) => {
       const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(url.pathname.endsWith(".html") ? "./seguimiento.html" : e.request, copy)).catch(() => {});
+      caches.open(CACHE).then((c) => c.put(url.pathname.endsWith("equipo.html") ? "./equipo.html" : url.pathname.endsWith(".html") ? "./seguimiento.html" : e.request, copy)).catch(() => {});
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true })));
     return;

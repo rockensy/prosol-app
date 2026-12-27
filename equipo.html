@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="theme-color" content="#1C2733">
+<title>Historial del equipo · PROSOL</title>
+<link rel="icon" href="icons/icon-192.png">
+<!-- PROSOL v4.48 · equipo.html — Historial del equipo por QR (SOLO LECTURA).
+     Se abre con el QR de la etiqueta: equipo.html?s=<serie>&ot=<N° OT>. Lee la función pública historial_equipo
+     (sin precios, teléfonos, firmas ni datos internos; próximo mantenimiento con el motor de reglas del sistema). -->
+<style>
+  :root{--grafito:#1C2733;--grafito2:#243240;--ambar:#F5A623;--texto:#1A2530;--gris:#5D6D7E;--linea:#E1E6EB;
+        --ok:#1E8449;--okf:#D5F5E3;--rojo:#C0392B;--rojof:#FADBD8;--azul:#2471A3;--azulf:#D6EAF8;--fondo:#EEF2F5}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:var(--texto)}
+  header{background:var(--grafito);color:#fff;padding:14px 16px}
+  .hd{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  header img{width:44px;height:44px;border-radius:10px}
+  header h1{font-size:1.02rem;margin:0;letter-spacing:.4px}
+  header p{margin:2px 0 0;font-size:.78rem;color:var(--ambar);font-weight:700;letter-spacing:.3px}
+  main{max-width:1100px;margin:0 auto;padding:12px}
+  .grid{display:block}
+  .card{background:#fff;border-radius:14px;padding:14px 16px;margin:0 0 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.6px;color:var(--gris);margin:0 0 10px}
+  .sello{display:flex;gap:10px;align-items:center;border-radius:12px;padding:10px 12px;font-weight:700;font-size:.9rem}
+  .sello.ok{background:var(--okf);color:#145A32}.sello.mal{background:var(--rojof);color:#78281F}
+  .sello .ic{font-size:1.5rem}
+  .dato{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #F0F2F4;font-size:.92rem}
+  .dato:last-child{border-bottom:0}.dato b{min-width:110px;color:var(--gris);font-weight:700}
+  .chip{display:inline-block;border-radius:8px;padding:2px 9px;font-size:.74rem;font-weight:800}
+  .c-PREVENTIVO{background:var(--okf);color:#145A32}.c-CORRECTIVO{background:var(--rojof);color:#78281F}.c-INSPECCION{background:var(--azulf);color:#1B4F72}
+  .prox .f{font-size:1.35rem;font-weight:800}.prox .t{color:var(--gris);font-size:.86rem;margin-top:2px}
+  .barra{height:10px;background:#E9EDF1;border-radius:6px;overflow:hidden;margin:10px 0 6px}
+  .barra i{display:block;height:100%;background:var(--ok)}
+  .barra.venc i{background:var(--rojo)}.barra.cerca i{background:var(--ambar)}
+  .falta{display:flex;justify-content:space-between;font-size:.82rem;color:var(--gris)}
+  .venc-t{color:var(--rojo);font-weight:800}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:12px;padding:13px;
+       font-size:.98rem;font-weight:800;cursor:pointer;text-decoration:none;margin-top:8px}
+  .btn.wa{background:#25D366;color:#063}.btn.falla{background:#fff;color:var(--rojo);border:2px solid var(--rojo)}
+  .btn.pdf{background:var(--grafito);color:#fff}
+  .linea{list-style:none;margin:0;padding:0}
+  .linea li{display:flex;gap:12px;position:relative;padding:0 0 16px}
+  .linea li:last-child{padding-bottom:0}
+  .linea li:not(:last-child)::after{content:"";position:absolute;left:8px;top:22px;bottom:0;width:2px;background:var(--linea)}
+  .linea .p{width:18px;height:18px;border-radius:50%;flex:none;margin-top:3px;border:3px solid #fff;box-shadow:0 0 0 2px currentColor}
+  .p.PREVENTIVO{color:var(--ok);background:var(--ok)}.p.CORRECTIVO{color:var(--rojo);background:var(--rojo)}.p.INSPECCION{color:var(--azul);background:var(--azul)}
+  .linea .t{font-weight:800;font-size:.92rem}.linea .h{font-size:.8rem;color:var(--gris)}
+  .linea .d{font-size:.86rem;margin-top:2px}
+  .linea a{font-size:.82rem;color:var(--azul);font-weight:700}
+  .filtros{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+  .filtros button{border:1px solid var(--linea);background:#fff;border-radius:20px;padding:6px 12px;font-weight:700;font-size:.8rem;cursor:pointer;color:var(--texto)}
+  .filtros button.on{background:var(--grafito);color:#fff;border-color:var(--grafito)}
+  table{width:100%;border-collapse:collapse;font-size:.86rem}
+  th{text-align:left;color:var(--gris);font-size:.74rem;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid var(--linea);padding:6px}
+  td{border-bottom:1px solid #F0F2F4;padding:7px 6px;vertical-align:top}
+  td a{color:var(--azul);font-weight:700}
+  .tabla{display:none}
+  .buscar{display:flex;gap:8px;margin-top:10px}.buscar input{flex:1;padding:12px;border:1px solid var(--linea);border-radius:10px;font-size:1rem}
+  .buscar button{border:0;border-radius:10px;padding:0 16px;background:var(--grafito);color:#fff;font-weight:800}
+  .vacio{text-align:center;padding:30px 16px}
+  footer{text-align:center;font-size:.72rem;color:var(--gris);padding:14px 12px 28px}
+  footer .nube{font-size:.78rem;color:var(--texto);margin-bottom:6px}
+  @media (min-width:900px){
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:12px;align-items:start}
+    .grid .card{margin:0 0 12px}
+    .tl{display:none}.tabla{display:block}
+  }
+  @media print{ .noprint{display:none!important} body{background:#fff} .card{box-shadow:none;border:1px solid #DDE3E8} }
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <img src="icons/icon-192.png" alt="PROSOL">
+  <div><h1>VERIFICACIÓN DE SERVICIO · Historial del equipo</h1><p>PROSOL S.A. · SERVICIO AUTORIZADO GENERAC</p></div>
+</div></header>
+<main id="app"><div class="card vacio">Consultando el historial del equipo…</div></main>
+<footer><div class="nube" id="pie-nube"></div>Potenciado por ROCKENSY S.A. &amp; MIG — Tec. Master Luis Martínez Ibáñez<br><span style="opacity:.5">v4.48</span></footer>
+<script>
+(() => {
+  'use strict';
+  const SB = 'https://nildkoxrgbdqzrunqogz.supabase.co/rest/v1/rpc/historial_equipo';
+  const KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5pbGRrb3hyZ2JkcXpydW5xb2d6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI2Mzg0MjgsImV4cCI6MjA5ODIxNDQyOH0.DmPYmWpAeiwIhm72y2soUG__sVxlok4WQvxrjoGq3Gs';
+  const WA = '593959100273';
+  const q = new URLSearchParams(location.search);
+  const serie = (q.get('s') || q.get('serie') || '').trim();
+  const ot = (q.get('ot') || '').trim();
+  const $app = document.getElementById('app');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fecha = (f) => { if (!f) return '—'; const [y, m, d] = String(f).slice(0, 10).split('-'); return d + '/' + m + '/' + y; };
+  const num = (h) => (h === null || h === undefined || h === '') ? '—' : (Math.round(Number(h) * 10) / 10).toLocaleString('es-EC') + ' h';
+  const CAT = { PREVENTIVO: 'Preventivo', CORRECTIVO: 'Correctivo', INSPECCION: 'Inspección / visita' };
+  const TIPO = { 'PREVENTIVO': 'Mantenimiento preventivo', 'VISITA EXPRESS LITE': 'Visita express', 'VISITA EXPRESS PLUS': 'Visita express con cambio de aceite',
+                 'PRIMER MANTENIMIENTO': 'Primer mantenimiento', 'ARRANQUE INICIAL': 'Arranque inicial', 'CORRECTIVO': 'Correctivo' };
+  const nombreServicio = (o) => o.tipos ? o.tipos.split(' + ').map((t) => TIPO[t] || t).join(' + ') : '';
+
+  function buscador(msg) {
+    $app.innerHTML = `<div class="card vacio"><div style="font-size:2rem">🔎</div><p>${esc(msg)}</p>
+      <div class="buscar noprint"><input id="s" inputmode="numeric" placeholder="N° de serie del generador" value="${esc(serie)}"><button id="ir">Ver</button></div></div>`;
+    const ir = () => { const v = document.getElementById('s').value.trim(); if (v) location.search = '?s=' + encodeURIComponent(v); };
+    document.getElementById('ir').onclick = ir;
+    document.getElementById('s').onkeydown = (e) => { if (e.key === 'Enter') ir(); };
+  }
+
+  function waLink(tipo, d) {
+    const e = d.equipo;
+    const txt = (tipo === 'falla' ? 'Hola PROSOL, quiero reportar una falla en el generador ' : 'Hola PROSOL, solicito servicio para el generador ')
+      + (e.marca || 'GENERAC') + ' serie ' + e.serie + (e.cliente ? ' (cliente: ' + e.cliente + ')' : '')
+      + (e.ubicacion ? ', ubicado en ' + e.ubicacion : '') + '.' + (tipo === 'falla' ? ' La falla es: ' : '');
+    return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(txt);
+  }
+
+  function pintar(d) {
+    const e = d.equipo, p = d.proximo, h = d.historial || [], u = h[0];
+    document.getElementById('pie-nube').textContent = 'Información leída de la nube · consultada el ' + fecha(d.consultado) + ' ' + String(d.consultado).slice(11, 16) + ' · Solo lectura';
+    let sello = '';
+    if (d.ot_verificada === true) sello = `<div class="card sello ok"><span class="ic">✅</span><span>Etiqueta auténtica: el servicio de la OT N° ${esc(ot)} coincide con el registro en la nube.</span></div>`;
+    else if (d.ot_verificada === false) sello = `<div class="card sello mal"><span class="ic">⚠️</span><span>La OT N° ${esc(ot)} de la etiqueta no aparece en el registro de este equipo. Consulte a PROSOL.</span></div>`;
+    const desc = [e.marca || 'GENERAC', e.modelo, e.potencia_kw ? e.potencia_kw + ' kW' : '', e.combustible].filter(Boolean).join(' · ');
+    const operativo = (e.estado || '').toUpperCase() === 'ACTIVO' ? 'Operativo' : (e.estado || '—');
+    let prox = '<div class="card"><h2>Próximo mantenimiento</h2><div class="t">Sin servicios registrados.</div></div>';
+    if (p) {
+      const tot = Math.max(1, (new Date(p.fecha) - new Date(p.ultimo)) / 864e5);
+      const pas = Math.max(0, (Date.now() - new Date(p.ultimo)) / 864e5);
+      const pct = p.vencido ? 100 : Math.min(100, Math.round(pas / tot * 100));
+      const fh = (p.meta_horas != null && p.horas_actual != null) ? Math.round((p.meta_horas - p.horas_actual) * 10) / 10 : null;
+      prox = `<div class="card prox"><h2>Próximo mantenimiento</h2>
+        <div class="f">${fecha(p.fecha)}${p.meta_horas != null ? ' <span style="font-size:.9rem;color:var(--gris)">o ' + num(p.meta_horas) + '</span>' : ''}</div>
+        <div class="t">${esc(TIPO[p.tipo] || p.tipo || 'Mantenimiento')} · lo que llegue primero (${p.criterio === 'HORAS' ? 'por horas de uso' : 'por fecha'})</div>
+        <div class="barra ${p.vencido ? 'venc' : (p.dias <= 15 ? 'cerca' : '')}"><i style="width:${pct}%"></i></div>
+        <div class="falta"><span>${p.vencido ? '<span class="venc-t">Vencido hace ' + Math.abs(p.dias) + ' días</span>' : 'Faltan ' + p.dias + ' días'}</span>
+        <span>${fh != null ? (fh > 0 ? 'Faltan ' + num(fh) : '<span class="venc-t">Horas cumplidas</span>') : ''}</span></div></div>`;
+    }
+    const ult = u ? `<div class="card"><h2>Último servicio</h2>
+        <div class="dato"><b>Servicio</b><span><span class="chip c-${u.categoria}">${CAT[u.categoria]}</span> ${esc(nombreServicio(u))}</span></div>
+        <div class="dato"><b>Fecha</b><span>${fecha(u.fecha)}</span></div>
+        <div class="dato"><b>Horómetro</b><span>${num(u.horas)}</span></div>
+        <div class="dato"><b>Técnico</b><span>${esc(u.tecnico || '—')}</span></div>
+        <div class="dato"><b>N° de OT</b><span>${esc(u.ot || '—')}</span></div>
+        <div class="dato"><b>Trabajo</b><span>${esc(u.trabajo || u.actividades || '—')}</span></div>
+        ${u.pdf ? `<a class="btn pdf noprint" href="${esc(u.pdf)}" target="_blank" rel="noopener">📄 Ver informe del servicio (PDF)</a>` : '<div class="dato" style="color:var(--gris)">El informe PDF de este servicio aún no está disponible.</div>'}
+      </div>` : '';
+    const linea = h.map((o) => `<li data-c="${o.categoria}"><span class="p ${o.categoria}"></span><div>
+        <div class="t">${fecha(o.fecha)} · ${esc(nombreServicio(o) || CAT[o.categoria])}</div>
+        <div class="h">OT ${esc(o.ot || '—')} · ${num(o.horas)}${o.tecnico ? ' · ' + esc(o.tecnico) : ''}</div>
+        <div class="d">${esc(o.trabajo || o.actividades || '')}</div>
+        ${o.pdf ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener">📄 Informe PDF</a>` : ''}</div></li>`).join('');
+    const filas = h.map((o) => `<tr data-c="${o.categoria}"><td>${fecha(o.fecha)}</td><td><span class="chip c-${o.categoria}">${CAT[o.categoria]}</span><br>${esc(nombreServicio(o))}</td>
+        <td>${esc(o.ot || '—')}</td><td>${num(o.horas)}</td><td>${esc(o.tecnico || '—')}</td><td>${esc(o.trabajo || o.actividades || '')}</td>
+        <td>${o.pdf ? `<a href="${esc(o.pdf)}" target="_blank" rel="noopener">PDF</a>` : '—'}</td></tr>`).join('');
+    $app.innerHTML = sello + `<div class="grid"><div>
+        <div class="card"><h2>Ficha del equipo</h2>
+          <div class="dato"><b>N° equipo</b><span>${esc(e.codigo || '—')}</span></div>
+          <div class="dato"><b>Descripción</b><span>${esc(desc)}</span></div>
+          <div class="dato"><b>Estado</b><span>${esc(operativo)}</span></div>
+          <div class="dato"><b>Marca</b><span>${esc(e.marca || 'GENERAC')}</span></div>
+          <div class="dato"><b>Modelo</b><span>${esc(e.modelo || '—')}</span></div>
+          <div class="dato"><b>Serie</b><span>${esc(e.serie)}</span></div>
+          <div class="dato"><b>Horómetro</b><span>${num(e.horometro)}</span></div>
+          <div class="dato"><b>Cliente</b><span>${esc(e.cliente || '—')}${e.ubicacion ? '<br><span style="color:var(--gris)">' + esc(e.ubicacion) + '</span>' : ''}</span></div>
+        </div>
+        ${prox}
+        <div class="card noprint"><a class="btn wa" href="${waLink('servicio', d)}" target="_blank" rel="noopener">💬 Solicitar servicio por WhatsApp</a>
+          <a class="btn falla" href="${waLink('falla', d)}" target="_blank" rel="noopener">⚠️ Reportar una falla de este equipo</a></div>
+      </div><div>
+        ${ult}
+        <div class="card"><h2>Historial de servicios (${h.length})</h2>
+          <div class="filtros noprint"><button class="on" data-f="">Todos</button><button data-f="PREVENTIVO">Preventivos</button>
+            <button data-f="CORRECTIVO">Correctivos</button><button data-f="INSPECCION">Inspecciones</button></div>
+          <ul class="linea tl">${linea || '<li>Sin servicios registrados.</li>'}</ul>
+          <div class="tabla"><table><thead><tr><th>Fecha</th><th>Servicio</th><th>OT</th><th>Horas</th><th>Técnico</th><th>Trabajo realizado</th><th>Informe</th></tr></thead>
+            <tbody>${filas}</tbody></table></div>
+        </div>
+      </div></div>`;
+    $app.querySelectorAll('.filtros button').forEach((b) => b.onclick = () => {
+      $app.querySelectorAll('.filtros button').forEach((x) => x.classList.toggle('on', x === b));
+      $app.querySelectorAll('[data-c]').forEach((x) => { x.style.display = !b.dataset.f || x.dataset.c === b.dataset.f ? '' : 'none'; });
+    });
+  }
+
+  async function cargar() {
+    if (!serie) { buscador('Escanee el QR de la etiqueta del generador o escriba su número de serie.'); return; }
+    try {
+      const r = await fetch(SB, { method: 'POST', cache: 'no-store',
+        headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_serie: serie, p_ot: ot || null }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      if (!d || !d.ok) { buscador(d && d.error === 'NO_ENCONTRADO' ? 'No hay un generador registrado con la serie ' + serie + '.' : 'No se pudo leer el equipo.'); return; }
+      pintar(d);
+    } catch (err) {
+      $app.innerHTML = `<div class="card vacio"><div style="font-size:2rem">📶</div><p>No se pudo consultar la nube. Revise su conexión a internet e intente de nuevo.</p>
+        <button class="btn pdf noprint" onclick="location.reload()">Reintentar</button></div>`;
+    }
+  }
+  cargar();
+})();
+</script>
+</body>
+</html>
